@@ -435,7 +435,7 @@ function renderMySession(profile, D, week, day) {
       ${cooldown ? `<div class="card mp-info">&#10052; Cool-down: ${esc(cooldown)}</div>` : ''}
       ${canEdit ? `<button type="button" id="mpFinish" class="mp-finish">Einheit abschlie&szlig;en</button>` : ''}
     `;
-    renderShell(profile, 'meinplan', 'Mein Trainingsplan', content, { label: 'Mein Trainingsplan', go: () => { persist(existing && existing.completed); renderMyPlan(profile); } });
+    renderShell(profile, 'meinplan', 'Mein Trainingsplan', content, { label: 'Mein Trainingsplan', go: () => { persist(existing && existing.completed); renderMyPlan(profile); }, guard: () => { persist(existing && existing.completed); return true; } });
     wire();
   }
   function num(v) { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; }

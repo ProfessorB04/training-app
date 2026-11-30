@@ -137,7 +137,7 @@ async function renderCrEditor(profile, prog) {
   const isNew = !prog || !prog.id;
   const T = isNew ? 'Neues Homework-Programm' : 'Homework bearbeiten';
   let dirty = false;
-  const back = { label: 'Correctives', go: () => { if (!dirty || confirm('Ungespeicherte Änderungen verwerfen?')) renderCrHub(profile); } };
+  const back = { label: 'Correctives', go: () => { if (!dirty || confirm('Ungespeicherte Änderungen verwerfen?')) renderCrHub(profile); }, guard: () => !dirty || confirm('Ungespeicherte Änderungen verwerfen?') };
   renderShell(profile, 'trainingsplan', T, `<p class="muted">Lade&hellip;</p>`, back);
   const [prRes, , tRes, pgRes] = await Promise.all([
     sb.from('profiles').select('id, name, role').eq('role', 'athlete').order('name'), crLoadLib(),

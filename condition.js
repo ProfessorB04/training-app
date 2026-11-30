@@ -520,7 +520,7 @@ async function renderCdValues(profile) {
 // ============================================================
 async function renderCdEditor(profile, session, ctx) {
   // ctx (Tag in einem Plan): { plan, back } – oben Reiter Woche ‹ › und Tag 1, 2, 3 … (+ Tag)
-  const back = { label: ctx ? L('Wochenraster', 'Week grid') : 'Conditioning', go: () => { if (!dirty || confirm(L('Ungespeicherte Änderungen verwerfen?', 'Discard unsaved changes?'))) (ctx ? ctx.back() : renderConditionHub(profile)); } };
+  const back = { label: ctx ? L('Wochenraster', 'Week grid') : 'Conditioning', go: () => { if (!dirty || confirm(L('Ungespeicherte Änderungen verwerfen?', 'Discard unsaved changes?'))) (ctx ? ctx.back() : renderConditionHub(profile)); }, guard: () => !dirty || confirm(L('Ungespeicherte Änderungen verwerfen?', 'Discard unsaved changes?')) };
   const T = () => ctx ? (ctx.plan.title || L('Conditioning-Plan', 'Conditioning plan')) : (session && session.id ? L('Conditioning bearbeiten', 'Edit conditioning') : L('Neue Conditioning-Einheit', 'New conditioning session'));
   renderShell(profile, 'trainingsplan', T(), `<p class="muted">${L('Lade', 'Loading')}&hellip;</p>`, back);
   const S = session ? JSON.parse(JSON.stringify(session)) : { id: null, title: '', team: '', planned_date: new Date().toISOString().slice(0, 10), content: {} };

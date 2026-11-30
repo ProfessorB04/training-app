@@ -286,7 +286,7 @@ function scEditPlayer(p, done) {
 // ---------- Scouting-Report ----------
 async function renderScReport(profile, reportId, teamId) {
   let dirty = false;
-  const back = { label: 'Scouting', go: () => { if (!dirty || confirm('Ungespeicherte Änderungen verwerfen?')) renderScHub(profile); } };
+  const back = { label: 'Scouting', go: () => { if (!dirty || confirm('Ungespeicherte Änderungen verwerfen?')) renderScHub(profile); }, guard: () => !dirty || confirm('Ungespeicherte Änderungen verwerfen?') };
   renderShell(profile, 'scouting', 'Scouting-Report', `<p class="muted">Lade&hellip;</p>`, back);
   const [rRes, tRes, aRes] = await Promise.all([
     reportId ? sb.from('sc_reports').select('*').eq('id', reportId).single() : Promise.resolve({ data: null }),

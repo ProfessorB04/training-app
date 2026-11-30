@@ -425,6 +425,8 @@ async function renderDashboard(user) {
   if (isAthlete(profile) && typeof crHasProgram === 'function') profile._crHas = await crHasProgram(profile);   // Menüpunkt „Correctives“
   if (isAthlete(profile) && typeof scHasShared === 'function') profile._scHas = await scHasShared(profile);     // Menüpunkt „Scouting“ (freigegebene Reports)
   const hashKey = (window.location.hash || '').slice(1);
+  if (hashKey === 'zurueck' && window.bmNavResume && window.bmNavResume(profile)) return;   // Rückkehr von einer Tool-Seite: Verlauf wiederherstellen
+  if (hashKey === 'zurueck') { history.replaceState(null, '', window.location.pathname); renderMenu(profile); return; }
   if (hashKey) {
     history.replaceState(null, '', window.location.pathname);
     // Athlet:innen: altes Sprungziel „Load Management“ = Session-RPE

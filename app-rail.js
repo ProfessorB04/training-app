@@ -61,3 +61,16 @@
   window.appRailInit = init;
   if (window.appRole) init(window.appRole, window.appPerms);
 })();
+
+// Zurück-Leiste (2026-11-30): kam man aus der App/einer anderen Tool-Seite, geht „Zurück“ genau dorthin
+// (Browser-Verlauf; die App stellt ihre letzte Ansicht samt Auswahl wieder her). Sonst gilt der feste Link.
+(function () {
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest && e.target.closest('.app-backbar a');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var ref = document.referrer || '';
+    if (ref.indexOf(location.origin + '/') !== 0 || ref.split('#')[0] === location.href.split('#')[0] || history.length < 2) return;
+    e.preventDefault();
+    history.back();
+  }, true);
+})();
