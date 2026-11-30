@@ -279,6 +279,48 @@
   .status-pill.a{ background:var(--zone-a-soft); color:var(--zone-a); }
   .status-pill.r{ background:var(--zone-r-soft); color:var(--zone-r); }
   .status-pill.idle{ background:var(--zone-idle-soft); color:var(--zone-idle); }
+  .lm-pname{ all:unset; cursor:pointer; font-weight:700; border-radius:4px; }
+  .lm-pname:hover, .lm-pname:focus-visible{ color:var(--blue); text-decoration:underline; text-underline-offset:3px; }
+  .lm-pname:focus-visible{ outline:2px solid var(--blue); outline-offset:2px; }
+  .lm-pname-ic{ color:var(--ink-faint); font-weight:400; }
+  .lm-pd-back{ position:fixed; inset:0; background:rgba(10,18,24,.45); z-index:60; display:flex; align-items:flex-start; justify-content:center; padding:24px 12px; overflow:auto; }
+  .lm-pd-back[hidden]{ display:none; }
+  .lm-pd{ background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); width:min(980px,100%); }
+  .lm-pd-head{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid var(--line-soft); position:sticky; top:0; background:var(--card); border-radius:12px 12px 0 0; z-index:1; }
+  .lm-pd-head h3{ margin:0; font-size:1.15rem; flex:1 1 auto; min-width:0; }
+  .lm-pd-head select{ padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:var(--bg-elevated); color:var(--ink); font-size:.85rem; }
+  .lm-pd-nav{ width:32px; height:32px; border-radius:8px; border:1px solid var(--line); background:var(--bg-elevated); color:var(--ink); cursor:pointer; font-size:1rem; }
+  .lm-pd-body{ padding:16px 18px 20px; }
+  .lm-pd-sub{ color:var(--ink-faint); font-size:.8rem; margin:0 0 12px; }
+  .lm-pd-tiles{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:16px; }
+  .lm-pd-tile{ border:1px solid var(--line-soft); border-radius:8px; padding:9px 11px; background:var(--bg); }
+  .lm-pd-tile .k{ font-size:.72rem; color:var(--ink-faint); text-transform:uppercase; letter-spacing:.04em; }
+  .lm-pd-tile .v{ font-size:1.25rem; font-weight:700; font-family:ui-monospace,monospace; }
+  .lm-pd h4{ margin:18px 0 8px; font-size:.92rem; }
+  .lm-pd-bars{ display:flex; align-items:flex-end; gap:6px; height:170px; padding-top:4px; border-bottom:1px solid var(--line); }
+  .lm-pd-bcol{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; }
+  .lm-pd-bval{ font-family:ui-monospace,monospace; font-size:.72rem; font-weight:700; color:var(--ink-soft); margin-bottom:3px; white-space:nowrap; }
+  .lm-pd-bar{ width:min(44px,80%); border-radius:4px 4px 0 0; background:var(--zone-idle); }
+  .lm-pd-bar.g{ background:var(--zone-g); } .lm-pd-bar.a{ background:var(--zone-a); } .lm-pd-bar.r{ background:var(--zone-r); }
+  .lm-pd-bar.st{ background:repeating-linear-gradient(45deg,var(--zone-idle) 0 4px,transparent 4px 8px); border:1px solid var(--zone-idle); }
+  .lm-pd-blbl{ display:flex; gap:6px; }
+  .lm-pd-blbl div{ flex:1 1 0; min-width:0; text-align:center; font-size:.72rem; color:var(--ink-faint); padding-top:4px; }
+  .lm-pd-legend{ display:flex; flex-wrap:wrap; gap:4px 14px; font-size:.75rem; color:var(--ink-soft); margin-top:8px; }
+  .lm-pd-legend i{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  .lm-pd-tbl{ width:100%; border-collapse:collapse; font-size:.82rem; }
+  .lm-pd-tbl th, .lm-pd-tbl td{ padding:6px 7px; border-bottom:1px solid var(--line-soft); text-align:center; white-space:nowrap; }
+  .lm-pd-tbl th{ font-size:.72rem; color:var(--ink-faint); font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
+  .lm-pd-tbl td:first-child, .lm-pd-tbl th:first-child{ text-align:left; }
+  .lm-pd-tbl td.num{ font-family:ui-monospace,monospace; }
+  .lm-pd-tbl td.g{ color:var(--zone-g); font-weight:700; } .lm-pd-tbl td.a{ color:var(--zone-a); font-weight:700; } .lm-pd-tbl td.r{ color:var(--zone-r); font-weight:700; }
+  .lm-pd-tbl tr.cur td{ background:var(--bg); }
+  .lm-pd-scroll{ overflow-x:auto; }
+  .lm-pd-day{ display:inline-block; min-width:44px; padding:3px 4px; border-radius:5px; font-family:ui-monospace,monospace; font-size:.78rem; }
+  .lm-pd-day.t0{ color:var(--ink-faint); }
+  .lm-pd-day.t1{ background:rgba(0,91,164,.10); } .lm-pd-day.t2{ background:rgba(0,91,164,.24); }
+  .lm-pd-day.t3{ background:rgba(0,91,164,.42); } .lm-pd-day.t4{ background:rgba(0,91,164,.62); color:#fff; font-weight:700; }
+  .lm-pd-st{ display:inline-block; font-size:.66rem; font-weight:700; padding:1px 4px; border-radius:4px; color:#fff; margin-left:2px; }
+  @media print{ .lm-pd-back{ display:none !important; } }
   .pcard-body{ padding:12px 14px 14px; }
   .metric-row{ display:flex; justify-content:space-between; align-items:baseline; padding:4px 0; font-size:.85rem; border-bottom:1px dashed var(--line-soft); }
   .metric-row:last-of-type{ border-bottom:none; }
@@ -1551,7 +1593,7 @@
       else wellnessVal = wm.current.toFixed(1);
 
       html += "<div class='pcard'>";
-      html += "<div class='pcard-head'><div class='pcard-name'>" + esc(name) + "</div>" +
+      html += "<div class='pcard-head'><div class='pcard-name'><button type='button' class='lm-pname' data-player='" + esc(name) + "' title='Verlauf der letzten Wochen anzeigen'>" + esc(name) + " <span class='lm-pname-ic'>&#8250;</span></button></div>" +
               "<span class='status-pill " + zone + "'>" + zoneLabel + "</span></div>";
       html += "<div class='pcard-body'>";
       html += metricRow("Wochenlast (AU)", m.total===null?"&ndash;":m.total, null);
@@ -2183,6 +2225,167 @@
     };
     t.addEventListener("click", flip);
     t.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " "){ e.preventDefault(); flip(); } });
+  })();
+
+  // ---------- Verlauf je Spielerin (Klick auf den Namen in „Ampel je Spielerin“) ----------
+  var LM_PD = { name: null, weeks: 8 };
+  try { var _pdw = +localStorage.getItem("lm_pd_weeks"); if ([6, 8, 12, 16].indexOf(_pdw) !== -1) LM_PD.weeks = _pdw; } catch(e){}
+  function lmPdTier(v){ return v === 0 ? "t0" : v < 300 ? "t1" : v < 700 ? "t2" : v < 1000 ? "t3" : "t4"; }
+  function lmPdZoneLabel(sig, m){
+    if (sig.pause) return (LM_ST[m.st.kind] || { l: "Pause" }).l;
+    var l = { g: "Grün", a: "Gelb", r: "Rot", idle: "Keine Daten" }[sig.zone];
+    if (sig.zone !== "idle" && sig.dir === "under" && !sig.ret) l += " (Unterlastung)";
+    if (sig.ret) l += " · Wiedereinstieg";
+    return l;
+  }
+  function lmPdRender(){
+    var name = LM_PD.name, box = document.getElementById("lmPdBox");
+    if (!box || !name) return;
+    var weeks = [];
+    for (var i = LM_PD.weeks - 1; i >= 0; i--) weeks.push(addDays(state.currentWeek, -7 * i));
+    var rows = weeks.map(function(w){
+      var m = computeMetrics(name, w), wm = computeWellnessMetrics(name, w), sig = overallSignal(m, wm);
+      var arr = (state.weeks[w] && state.weeks[w][name]) || [];
+      var days = [], trainDays = 0, stDays = 0;
+      for (var d = 0; d < 7; d++){
+        var v = arr[d], has = v !== null && v !== undefined && v !== "" && !isNaN(v), st = stGet(name, addDays(w, d));
+        if (has && +v > 0) trainDays++;
+        if (st) stDays++;
+        days.push({ v: has ? +v : null, st: st });
+      }
+      return { w: w, m: m, wm: wm, sig: sig, days: days, trainDays: trainDays, stDays: stDays };
+    });
+    var cur = rows[rows.length - 1];
+    var withLoad = rows.filter(function(r){ return r.m.total !== null; });
+    var avg = withLoad.length ? Math.round(mean(withLoad.map(function(r){ return r.m.total; }))) : null;
+    var peak = withLoad.reduce(function(a, r){ return (!a || r.m.total > a.m.total) ? r : a; }, null);
+    var zc = { g: 0, a: 0, r: 0 }; rows.forEach(function(r){ if (!r.sig.pause && zc[r.sig.zone] !== undefined) zc[r.sig.zone]++; });
+    var stTotal = rows.reduce(function(a, r){ return a + r.stDays; }, 0);
+    var trTotal = rows.reduce(function(a, r){ return a + r.trainDays; }, 0);
+    var idx = state.players.indexOf(name);
+
+    document.getElementById("lmPdTitle").textContent = name;
+    document.getElementById("lmPdPill").className = "status-pill " + cur.sig.zone;
+    document.getElementById("lmPdPill").textContent = lmPdZoneLabel(cur.sig, cur.m);
+    document.getElementById("lmPdPrev").disabled = idx <= 0;
+    document.getElementById("lmPdNext").disabled = idx < 0 || idx >= state.players.length - 1;
+    document.getElementById("lmPdWeeks").value = String(LM_PD.weeks);
+
+    var h = "<p class='lm-pd-sub'>" + weekKeyLabel(weeks[0]) + " (" + fmtDate(weeks[0]) + ") bis " + weekKeyLabel(cur.w) + " (" + fmtDate(addDays(cur.w, 6)) +
+            ") &middot; endet mit der oben gew&auml;hlten Woche &middot; ACWR " + (state.acwrMethod === "ewma" ? "EWMA" : "rollierend") + "</p>";
+    h += "<div class='lm-pd-tiles'>" +
+      "<div class='lm-pd-tile'><div class='k'>&Oslash; Wochenlast</div><div class='v'>" + (avg === null ? "&ndash;" : avg + " AU") + "</div></div>" +
+      "<div class='lm-pd-tile'><div class='k'>H&ouml;chste Woche</div><div class='v'>" + (peak ? peak.m.total + " AU" : "&ndash;") + "</div>" + (peak ? "<div style='font-size:.75rem;color:var(--ink-faint)'>" + weekKeyLabel(peak.w) + "</div>" : "") + "</div>" +
+      "<div class='lm-pd-tile'><div class='k'>Ampel-Wochen</div><div class='v' style='font-size:.95rem;white-space:nowrap'><span style='color:var(--zone-g)'>&#9679;</span> " + zc.g + " &nbsp;<span style='color:var(--zone-a)'>&#9679;</span> " + zc.a + " &nbsp;<span style='color:var(--zone-r)'>&#9679;</span> " + zc.r + "</div><div style='font-size:.75rem;color:var(--ink-faint)'>gr&uuml;n &middot; gelb &middot; rot</div></div>" +
+      "<div class='lm-pd-tile'><div class='k'>Tage mit Last / Status</div><div class='v'>" + trTotal + " / " + stTotal + "</div></div>" +
+      "</div>";
+    h += "<div class='reco " + cur.sig.zone + "' style='margin:0 0 6px'><b>" + weekKeyLabel(cur.w) + ":</b> " + recoText(cur.sig.zone, cur.m, cur.wm, cur.sig.dir) + "</div>";
+
+    // Wochenlast-Balken (Farbe = Ampel der Woche, Label + Tooltip zusätzlich zur Farbe)
+    var maxV = Math.max.apply(null, rows.map(function(r){ return r.m.total || 0; }).concat([1]));
+    h += "<h4>Wochenlast (AU) &middot; Farbe = Ampel der Woche</h4><div class='lm-pd-bars'>";
+    rows.forEach(function(r){
+      var t = r.m.total, cls = r.sig.pause ? "st" : r.sig.zone;
+      var tip = weekKeyLabel(r.w) + " · " + (t === null ? "keine Daten" : t + " AU") + " · " + lmPdZoneLabel(r.sig, r.m) +
+                (r.m.acwr !== null ? " · ACWR " + r.m.acwr.toFixed(2) : "") + (r.stDays ? " · " + r.stDays + " Status-Tage" : "");
+      h += "<div class='lm-pd-bcol' title='" + esc(tip) + "'><div class='lm-pd-bval'>" + (t === null ? "&ndash;" : t) + "</div>" +
+           (t === null ? "" : "<div class='lm-pd-bar " + cls + "' style='height:" + Math.max(2, t / maxV * 140) + "px'></div>") + "</div>";
+    });
+    h += "</div><div class='lm-pd-blbl'>" + rows.map(function(r){ return "<div>" + weekKeyLabel(r.w).replace(" ", "") + "</div>"; }).join("") + "</div>";
+    h += "<div class='lm-pd-legend'><span><i style='background:var(--zone-g)'></i>Gr&uuml;n</span><span><i style='background:var(--zone-a)'></i>Gelb</span>" +
+         "<span><i style='background:var(--zone-r)'></i>Rot</span><span><i style='background:var(--zone-idle)'></i>Keine Ampel (zu wenig Daten)</span>" +
+         "<span><i style='background:repeating-linear-gradient(45deg,var(--zone-idle) 0 3px,transparent 3px 6px);border:1px solid var(--zone-idle)'></i>Status-Woche</span></div>";
+
+    // Tageswerte
+    h += "<h4>Tageswerte (Session-Load AU)</h4><div class='lm-pd-scroll'><table class='lm-pd-tbl'><thead><tr><th>Woche</th>";
+    for (var d = 0; d < 7; d++) h += "<th>" + DAYS[d] + "</th>";
+    h += "<th>&Sigma;</th></tr></thead><tbody>";
+    rows.slice().reverse().forEach(function(r){
+      h += "<tr" + (r.w === cur.w ? " class='cur'" : "") + "><td>" + weekKeyLabel(r.w) + " <span style='color:var(--ink-faint);font-size:.75rem'>" + fmtDate(r.w).slice(0, 6) + "</span></td>";
+      r.days.forEach(function(c, d){
+        var st = c.st ? LM_ST[c.st] : null;
+        var tip = DAYS[d] + " " + fmtDate(addDays(r.w, d)) + (c.v !== null ? " · " + c.v + " AU" : "") + (st ? " · " + st.l : "");
+        h += "<td title='" + esc(tip) + "'>" + (c.v !== null ? "<span class='lm-pd-day " + lmPdTier(c.v) + "'>" + c.v + "</span>" : (st ? "" : "<span style='color:var(--line)'>&middot;</span>")) +
+             (st ? "<span class='lm-pd-st' style='background:" + st.c + "'>" + st.s + "</span>" : "") + "</td>";
+      });
+      h += "<td class='num'><b>" + (r.m.total === null ? "&ndash;" : r.m.total) + "</b></td></tr>";
+    });
+    h += "</tbody></table></div><div class='lm-pd-legend'><span><i style='background:rgba(0,91,164,.10)'></i>&lt; 300</span><span><i style='background:rgba(0,91,164,.24)'></i>300&ndash;699</span>" +
+         "<span><i style='background:rgba(0,91,164,.42)'></i>700&ndash;999</span><span><i style='background:rgba(0,91,164,.62)'></i>&ge; 1000</span>";
+    Object.keys(LM_ST).forEach(function(k){ h += "<span><span class='lm-pd-st' style='background:" + LM_ST[k].c + ";margin:0 4px 0 0'>" + LM_ST[k].s + "</span>" + LM_ST[k].l + "</span>"; });
+    h += "</div>";
+
+    // Kennzahlen je Woche
+    h += "<h4>Kennzahlen je Woche</h4><div class='lm-pd-scroll'><table class='lm-pd-tbl'><thead><tr><th>Woche</th><th>Last</th><th>&Delta; Vorwoche</th><th>ACWR</th><th>Monotony</th><th>Strain</th><th>Wellness</th><th>Ampel</th></tr></thead><tbody>";
+    rows.slice().reverse().forEach(function(r){
+      var m = r.m, p = r.sig.pause;
+      var wv = r.wm.current === null ? "&ndash;" : r.wm.current.toFixed(1);
+      h += "<tr" + (r.w === cur.w ? " class='cur'" : "") + "><td>" + weekKeyLabel(r.w) + "</td>" +
+        "<td class='num'>" + (m.total === null ? "&ndash;" : m.total) + "</td>" +
+        "<td class='num " + (p ? "" : (zoneForWow(m.wowChange) || "")) + "'>" + fmtPct(m.wowChange) + "</td>" +
+        "<td class='num " + (p ? "" : (zoneForAcwr(m.acwr) || "")) + "'>" + fmt1(m.acwr) + "</td>" +
+        "<td class='num " + (p ? "" : (zoneForMonotony(m.monotony, m.total) || "")) + "'>" + fmt1(m.monotony) + "</td>" +
+        "<td class='num'>" + (m.strain === null ? "&ndash;" : Math.round(m.strain)) + "</td>" +
+        "<td class='num " + (p ? "" : (zoneForWellness(r.wm) || "")) + "'>" + wv + "</td>" +
+        "<td><span class='status-pill " + r.sig.zone + "'>" + lmPdZoneLabel(r.sig, m) + "</span></td></tr>";
+    });
+    h += "</tbody></table></div>";
+    box.innerHTML = h;
+  }
+  function lmPdOpen(name){
+    LM_PD.name = name;
+    var back = document.getElementById("lmPdBack");
+    if (!back){
+      back = document.createElement("div");
+      back.id = "lmPdBack"; back.className = "lm-pd-back"; back.hidden = true;
+      back.innerHTML = "<div class='lm-pd' role='dialog' aria-modal='true' aria-labelledby='lmPdTitle'>" +
+        "<div class='lm-pd-head'><button class='lm-pd-nav' id='lmPdPrev' type='button' title='Vorherige Spielerin'>&#8249;</button>" +
+        "<h3 id='lmPdTitle'></h3><span class='status-pill' id='lmPdPill'></span>" +
+        "<button class='lm-pd-nav' id='lmPdNext' type='button' title='N&auml;chste Spielerin'>&#8250;</button>" +
+        "<label style='font-size:.85rem;color:var(--ink-soft)'>Zeitraum <select id='lmPdWeeks'><option value='6'>6 Wochen</option><option value='8'>8 Wochen</option><option value='12'>12 Wochen</option><option value='16'>16 Wochen</option></select></label>" +
+        "<button class='btn' id='lmPdClose' type='button'>Schlie&szlig;en &times;</button></div>" +
+        "<div class='lm-pd-body' id='lmPdBox'></div></div>";
+      document.body.appendChild(back);
+      back.addEventListener("click", function(e){ if (e.target === back) lmPdClose(); });
+      document.getElementById("lmPdClose").addEventListener("click", lmPdClose);
+      document.getElementById("lmPdPrev").addEventListener("click", function(){ lmPdStep(-1); });
+      document.getElementById("lmPdNext").addEventListener("click", function(){ lmPdStep(1); });
+      document.getElementById("lmPdWeeks").addEventListener("change", function(){
+        LM_PD.weeks = +this.value || 8;
+        try { localStorage.setItem("lm_pd_weeks", String(LM_PD.weeks)); } catch(e){}
+        lmPdRender();
+      });
+      document.addEventListener("keydown", function(e){
+        if (back.hidden) return;
+        if (e.key === "Escape") lmPdClose();
+        else if (e.key === "ArrowLeft" && e.target.tagName !== "SELECT") lmPdStep(-1);
+        else if (e.key === "ArrowRight" && e.target.tagName !== "SELECT") lmPdStep(1);
+      });
+    }
+    back.hidden = false;
+    document.documentElement.style.overflow = "hidden";
+    lmPdRender();
+    back.scrollTop = 0;
+    document.getElementById("lmPdClose").focus();
+  }
+  function lmPdStep(dir){
+    var i = state.players.indexOf(LM_PD.name) + dir;
+    if (i < 0 || i >= state.players.length) return;
+    LM_PD.name = state.players[i]; lmPdRender();
+  }
+  function lmPdClose(){
+    var back = document.getElementById("lmPdBack");
+    if (back) back.hidden = true;
+    document.documentElement.style.overflow = "";
+    var b = LM_PD.name && document.querySelector(".lm-pname[data-player='" + LM_PD.name.replace(/'/g, "\\'") + "']");
+    if (b) b.focus();
+  }
+  (function(){
+    var g = document.getElementById("playerGrid");
+    if (g) g.addEventListener("click", function(e){
+      var b = e.target.closest && e.target.closest(".lm-pname");
+      if (b) lmPdOpen(b.getAttribute("data-player"));
+    });
   })();
 
   function renderWeekSteering(){
