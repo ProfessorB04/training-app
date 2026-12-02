@@ -3061,6 +3061,35 @@ if(window.__tpSeedInfo){
   };
   AthletePicker.attach(Object.assign({ after: "btnManageAthletes" }, opts));
   AthletePicker.attach(Object.assign({ after: "btnAddAthlete", className: "small", label: "👥 Aus Athletenverwaltung" }, opts));
+
+  // Automatischer Abgleich (2026-12-02): alle Personen der Athletenverwaltung stehen direkt in der Trainingsplanung.
+  // Fehlende werden mit ihrer Gruppe ergänzt; bei vorhandenen gilt die Gruppe aus der Verwaltung (falls dort eine gesetzt ist).
+  // Nichts wird gelöscht oder umbenannt. Läuft erst, wenn der Cloud-Abgleich fertig ist (sonst Konflikt mit Neuladen).
+  (async function autoSync(){
+    for(var k = 0; k < 150; k++){
+      var st = window.__tpCloudStatus;
+      if(st && (st.cls === "ok" || st.cls === "err")) break;
+      await new Promise(function(r){ setTimeout(r, 100); });
+    }
+    var d; try { d = await AthletePicker.load(); } catch(e){ console.warn("Athletenverwaltung nicht lesbar:", e && e.message); return; }
+    var byKey = {}; ATHLETES.forEach(function(a){ byKey[key(a.first, a.last)] = a; });
+    var added = 0, grouped = 0, newGroups = false;
+    d.athletes.forEach(function(x){
+      var g = x.groups[0] || "";
+      if(g && GROUPS.indexOf(g) === -1){ GROUPS.push(g); newGroups = true; }
+      var have = byKey[key(x.first_name, x.last_name)];
+      if(!have){
+        var a = { id:newAthleteId(), first:x.first_name, last:x.last_name, group:g };
+        ATHLETES.push(a); byKey[key(a.first, a.last)] = a; added++;
+      } else if(g && x.groups.indexOf(have.group || "") === -1){ have.group = g; grouped++; }   // Gruppe aus der Verwaltung ist maßgeblich
+    });
+    if(newGroups){ sortGroups(); saveGroups(); renderGroupOptions(); refreshAthleteModalGroupControls(); }
+    if(added || grouped){
+      ensureAthleteIds(); sortAthletes(); saveAthletes(); renderAthleteOptions();
+      try { renderAthleteModal(); } catch(e){}
+      if(typeof toast === "function") toast("Aus der Athletenverwaltung übernommen: " + added + " neu" + (grouped ? ", " + grouped + " Gruppe aktualisiert" : "") + ".");
+    }
+  })();
 })();
 </script>
 <script>
