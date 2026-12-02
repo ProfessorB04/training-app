@@ -1,113 +1,33 @@
 /* =====================================================================
-   Übungskatalog: Geräte-Varianten + Optionen zusammengelegt (2026-12-02)
-   1) Übungen mit Gerät heißen jetzt nach dem Gerät: „BB Front Squat“, „KB Front Squat“, „DB Front Squat“, „LM Press“ …
-      (BB = Langhantel, KB = Kettlebell, DB = Kurzhantel, LM = Landmine). Doppelte Einträge werden zusammengeführt.
-      Die Geräte stehen damit nicht mehr in den Optionen.
-   2) Positionen + Optionen = eine Liste „Optionen“, je Übung mehrere wählbar (gespeichert in item.option, Komma-getrennt;
-      item.position bleibt für alte Pläne lesbar und wird beim ersten Bearbeiten übernommen).
-   Die Umstellung des Katalogs läuft erst nach Bestätigung (Vorschau), einmalig je Bibliothek (Merker DB.__geraeteVarianten).
+   Übungskatalog-Abgleich + Optionen zusammengelegt (2026-12-02, 2. Fassung)
+   1) Beide Apps (Balance Movement + Sportschule) bekommen denselben vollständigen Übungskatalog: fehlende Übungen
+      aus dem Gesamtkatalog KATALOG werden ergänzt (nichts wird umbenannt oder gelöscht).
+   2) Positionen + Optionen = eine Liste „Optionen“ inkl. Geräten (BB, KB, DB, LM, Trapbar), je Übung mehrere wählbar
+      (gespeichert in item.option, Komma-getrennt; alte item.position wird beim ersten Bearbeiten übernommen).
+   Die Umstellung läuft erst nach Bestätigung (Vorschau), einmalig je Bibliothek (Merker DB.__katalogAbgleich).
    Gemeinsame Datei für BM-App und Sportschul-App. Nutzt aus trainingsplan.html: DB, POSITIONS, OPTIONS, saveDB, saveVocab,
    renderPanels, escapeHtml, escapeAttr.
 ===================================================================== */
 (function(){
-  const MARK = '__geraeteVarianten';
-  const IMPL = ['kb','bb','db','lm','trapbar','barbell','dumbbell','kettlebell','landmine'];
-  // name → { v: Geräte, base: Name ohne Gerät (Standard = name), keep: Original (Körpergewicht) behalten, alias: in andere Übung zusammengeführt, pattern }
-  const R = {
-    // --- Kniedominant ---
-    'Goblet Squat': { v:['KB','DB'] }, 'Goblet Split Squat': { v:['KB','DB'] },
-    'Front Squat': { v:['BB','KB','DB'] }, 'Back Squat': { v:['BB'] }, 'Overhead Squat': { v:['BB','DB','KB'] },
-    'Squat (to Box)': { v:['BB','KB','DB'], keep:true },
-    'Split Squat': { v:['BB','DB','KB','LM'], keep:true }, 'Barbell Split Squat': { alias:'BB Split Squat' },
-    'Bulgarian Split Squat': { v:['BB','DB','KB'], keep:true }, 'Floating Heel Split Squat': { v:['DB','KB'], keep:true },
-    'Side Split Squat': { v:['DB','KB'], keep:true },
-    'Heel-Elevated Split Squat Hold (Loaded)': { v:['DB','KB'], base:'Heel-Elevated Split Squat Hold' },
-    'Lunge': { v:['DB','KB','BB'], keep:true }, 'Walking Lunge': { v:['DB','KB','BB'], keep:true }, 'Walking Lunges': { alias:'Walking Lunge' },
-    'Reverse Lunge': { v:['DB','KB','BB'], keep:true }, 'Reverse Lunge with Dumbbell': { alias:'DB Reverse Lunge' },
-    'Back Lunge': { v:['DB','KB','BB'], keep:true }, 'Front Lunge': { v:['DB','KB','BB'], keep:true },
-    'Lateral Lunge': { v:['DB','KB'], keep:true }, 'Side Lunge': { v:['DB','KB'], keep:true },
-    'Single Leg Squat (to Box)': { v:['DB','KB'], keep:true },
-    // --- Hüftdominant ---
-    'Deadlift': { v:['BB','KB','DB'] }, 'Romanian Deadlift (RDL)': { v:['BB','DB','KB'] },
-    'Single-Leg RDL': { v:['DB','KB','LM'], keep:true },
-    'Hip Thrust': { v:['BB','DB'], keep:true }, 'Barbell Hip Thrust': { alias:'BB Hip Thrust' },
-    'Single Leg Hip Thrust': { v:['DB'], keep:true },
-    // --- Push ---
-    'Bench Press': { v:['BB','DB'], pattern:'Push' },
-    'Incline Dumbbell Press': { v:['BB','DB'], base:'Incline Bench Press', pattern:'Push' },
-    'Overhead Press': { v:['BB','DB','KB'] },
-    'Single-Arm Dumbbell Press': { v:['DB','KB'], base:'Single-Arm Press' },
-    'Single-Arm Off-Bench Dumbbell Press': { v:['DB'], base:'Single-Arm Off-Bench Press' },
-    'Landmine Press': { v:['LM'], base:'Press' }, 'Landmine Push Press': { v:['LM'], base:'Push Press' },
-    'Landmine Shoulder Press': { v:['LM'], base:'Shoulder Press' }, 'Landmine Rotational Push Press': { v:['LM'], base:'Rotational Push Press' },
-    'Fly': { v:['DB'] }, 'Dumbbell Fly': { alias:'DB Fly' },
-    'Tricep Extension': { v:['DB','KB','BB'] },
-    // --- Pull ---
-    'Bent-Over Row': { v:['BB','DB','KB','LM'] }, 'Barbell Row': { alias:'BB Bent-Over Row' },
-    'Dumbbell Row': { v:['DB','KB'], base:'Single-Arm Row' },
-    'Reverse Fly': { v:['DB'] }, 'Pull-Over': { v:['DB','KB','BB'] },
-    // --- Waden ---
-    'Calf Raise': { v:['DB','BB'], keep:true }, 'Elevated Calf Raise': { v:['DB','BB'], keep:true },
-    'Single Leg Elevated Calf Raise': { v:['DB'], keep:true },
-    'Split Stance Barbell Calf Raise': { v:['BB','DB'], base:'Split Stance Calf Raise' },
-    'Barbell Calf Raise Hold': { v:['BB','DB'], base:'Calf Raise Hold' },
-    // --- Power ---
-    'Power Hang Clean': { v:['BB','DB','KB'] }, 'Hang Power Clean': { alias:'BB Power Hang Clean' },
-    'Clean': { v:['BB','DB','KB'] }, 'Power Hang Snatch': { v:['BB','DB','KB'] }, 'Hang Power Snatch': { alias:'BB Power Hang Snatch' },
-    'Snatch': { v:['BB','DB','KB'] }, 'Power Snatch': { v:['BB','DB','KB'] },
-    'Jerk': { v:['BB','DB'] }, 'Push Jerk': { v:['BB','DB','KB'] }, 'Split Jerk': { v:['BB','DB','KB','LM'] },
-    'Push Press': { v:['BB','DB','KB'] }, 'Power Clean & Jerk': { v:['BB','DB'] },
-    'High Pull': { v:['BB','DB','KB'] }, 'Barbell High Pull': { alias:'BB High Pull' },
-    'Jump Squat': { v:['BB','DB'], keep:true }, 'Dumbbell Jump Squat': { alias:'DB Jump Squat' },
-    'Kettlebell Swing': { alias:'KB Swing' },
-    'Split Snatch': { v:['DB','KB','BB'] }, 'Dumbbell Split Snatch': { alias:'DB Split Snatch' },
-    'Split Switch': { v:['DB','KB'], keep:true }, 'Kettlebell Split Switch': { alias:'KB Split Switch' }, 'Dumbbell Split Switch': { alias:'DB Split Switch' },
-    'Split Swing': { v:['KB'] }, 'Kettlebell Split Swing': { alias:'KB Split Swing' },
-    'Split Jump': { v:['DB'], keep:true }, 'Dumbbell Split Jump': { alias:'DB Split Jump' },
-    'Deadlift to Clean Pull': { v:['BB'] }, 'Single-Leg Deadlift to Clean Pull': { v:['DB','KB'] },
-    // --- Core ---
-    'Suitcase Carry': { v:['KB','DB'] }, "Farmer's Carry": { v:['KB','DB'] }, 'Uneven Carry': { v:['KB','DB'] },
-    'Halo': { v:['KB'], keep:true }, 'Get-Up': { v:['KB','DB'] }, 'Get-Up (Turkish Get-Up)': { alias:'KB Get-Up' },
-    'Renegade Row': { v:['DB','KB'] },
-  };
-  const LISTS = ['strength','accessory','power','core'];
+  const MARK = '__katalogAbgleich';
+  // Gesamtkatalog beider Apps (Stand 02.12.2026: BM-Cloud + Sportschule-Server)
+  const KATALOG = {"db": {"strength": [{"name": "Goblet Squat", "desc": "3-4x 8-10", "pattern": "Kniedominant"}, {"name": "Goblet Split Squat", "desc": "3x 8-10 per side", "pattern": "Kniedominant"}, {"name": "Front Squat", "desc": "3-4x 6-8", "pattern": "Kniedominant"}, {"name": "Deadlift", "desc": "3-4x 6-8", "pattern": "Hüftdominant"}, {"name": "Chin-Up", "desc": "3x max. reps", "pattern": "Pull"}, {"name": "Bent-Over Row", "desc": "3-4x 8-10", "pattern": "Pull"}, {"name": "TRX Row", "desc": "3x 10-12", "pattern": "Pull"}, {"name": "Cable Row", "desc": "3-4x 10-12", "pattern": "Pull"}, {"name": "Push-Up", "desc": "3x max. reps", "pattern": "Push"}, {"name": "Bench Press", "desc": "3-4x 8-10", "pattern": "Kniedominant"}, {"name": "Overhead Press", "desc": "3-4x 8-10", "pattern": "Push"}, {"name": "Landmine Press", "desc": "3x 8-10 per side", "pattern": "Push"}, {"name": "Back Squat", "desc": "3x 5", "pattern": "Kniedominant"}, {"name": "Fly", "desc": "3x 8", "pattern": "Push"}, {"name": "Landmine Push Press", "desc": "3x 5 per side", "pattern": "Push"}, {"name": "Lunge", "desc": "", "pattern": "Kniedominant"}, {"name": "Face Pull", "desc": "", "pattern": "Pull"}, {"name": "Hip Thrust", "desc": "3x 5", "pattern": "Hüftdominant"}, {"name": "Bent Knee Calf Raise", "desc": "", "pattern": "Kniedominant"}, {"name": "Floating Heel Split Squat", "desc": "", "pattern": "Kniedominant"}, {"name": "Floor Pull-Up", "desc": "3x 6-8", "pattern": "Pull"}, {"name": "Inverted Row", "desc": "3x 8", "pattern": "Pull"}, {"name": "Reverse Fly", "desc": "2x 8-10", "pattern": "Pull"}, {"name": "Landmine Shoulder Press", "desc": "3x 5-8 per side", "pattern": "Push"}, {"name": "Landmine Rotational Push Press", "desc": "2-3x 5 per side", "pattern": "Push"}, {"name": "Tricep Extension", "desc": "2x 10", "pattern": "Push"}, {"name": "Tricep Push-Down", "desc": "2x 10", "pattern": "Push"}, {"name": "Split Squat", "desc": "3-5x 3-5 per side", "pattern": "Kniedominant"}, {"name": "Squat (to Box)", "desc": "3x 5 per side", "pattern": "Kniedominant"}, {"name": "Walking Lunges", "desc": "3x 8 per side", "pattern": "Kniedominant"}, {"name": "Reverse Lunge", "desc": "3x 5 per side", "pattern": "Kniedominant"}, {"name": "Lateral Lunge", "desc": "2-3x 5-8 per side", "pattern": "Kniedominant"}, {"name": "Nordic Hamstring Curl", "desc": "3x 5-6", "pattern": "Hüftdominant"}, {"name": "Resisted Hip Extension", "desc": "2x 10 per side", "pattern": "Hüftdominant"}, {"name": "Hip Extension", "desc": "2x 6 per side", "pattern": "Hüftdominant"}, {"name": "Back Extension", "desc": "2-3x 8-10", "pattern": "Hüftdominant"}, {"name": "Seated Calf Raise", "desc": "2-3x 10-12"}, {"name": "Calf Raise", "desc": "2-3x 6-10 sec"}, {"name": "Wall Toe Raise", "desc": "2x 15-20"}, {"name": "Oscillatory Single Leg Calf Raise", "desc": "2x 12-15 per side"}, {"name": "Elevated Calf Raise", "desc": "2x 8-14 per side"}, {"name": "Resisted Ankle Dorsiflexion", "desc": "2x 15-20 per side"}, {"name": "Resisted Ankle Eversion", "desc": "2x 15 per side"}, {"name": "Partner-Resisted Ankle Inversion/Eversion", "desc": "2x 8-10 per side"}, {"name": "Resisted Hip Internal Rotation", "desc": "2x 10 per side"}, {"name": "Resisted Hip Flexion", "desc": "2x 10 per side"}, {"name": "Resisted Hip Abduction", "desc": "2x 10-12 per side"}, {"name": "Trap Bar Deadlift", "desc": "3-4x 6-8", "pattern": "Hüftdominant"}, {"name": "Romanian Deadlift (RDL)", "desc": "3-4x 8-10", "pattern": "Hüftdominant"}, {"name": "Single-Leg RDL", "desc": "3x 8-10 per side", "pattern": "Hüftdominant"}, {"name": "Bulgarian Split Squat", "desc": "3x 8-10 per side", "pattern": "Kniedominant"}, {"name": "Chin-Ups", "desc": "3x max. reps", "pattern": "Pull"}, {"name": "Pull-Ups", "desc": "3x max. reps", "pattern": "Pull"}, {"name": "Barbell Row", "desc": "3-4x 8-10", "pattern": "Pull"}, {"name": "Lat Pulldown", "desc": "3-4x 10-12", "pattern": "Pull"}, {"name": "Split Stance Cable Pull", "desc": "3x 8 per side", "pattern": "Pull"}, {"name": "Dumbbell Fly", "desc": "3x 8", "pattern": "Push"}, {"name": "Barbell Hip Thrust", "desc": "3x 5", "pattern": "Hüftdominant"}, {"name": "Weighted Pull-Up", "desc": "3-4x 5", "pattern": "Pull"}, {"name": "Neutral-Grip Pull-Up", "desc": "3-4x 5-8", "pattern": "Pull"}, {"name": "Assisted Pull-Up", "desc": "3x 5-8", "pattern": "Pull"}, {"name": "Eccentric Neutral-Grip Pull-Up", "desc": "3x 6, 4 sec eccentric", "pattern": "Pull"}, {"name": "One-Arm Inverted Row", "desc": "3x 6-8 per side", "pattern": "Pull"}, {"name": "Single Leg Inverted Row", "desc": "3x 4-6 per side", "pattern": "Pull"}, {"name": "Dumbbell Row", "desc": "3x 5-8 per side", "pattern": "Pull"}, {"name": "Single-Arm Dumbbell Press", "desc": "3x 5-8 per side", "pattern": "Push"}, {"name": "Single-Arm Off-Bench Dumbbell Press", "desc": "3x 3-5 per side", "pattern": "Push"}, {"name": "Incline Dumbbell Press", "desc": "3x 5", "pattern": "Push"}, {"name": "Weighted Push-Up", "desc": "2-3x 5", "pattern": "Push"}, {"name": "Ring Tricep Extension", "desc": "2x 10", "pattern": "Push"}, {"name": "Barbell Split Squat", "desc": "3-5x 3-5 per side", "pattern": "Kniedominant"}, {"name": "Hex Bar Squat", "desc": "3-4x 3-5", "pattern": "Kniedominant"}, {"name": "Single Leg Squat (to Box)", "desc": "3x 5 per side", "pattern": "Kniedominant"}, {"name": "Walking Lunge", "desc": "3x 8 per side", "pattern": "Kniedominant"}, {"name": "Reverse Lunge with Dumbbell", "desc": "3x 5 per side", "pattern": "Kniedominant"}, {"name": "Heel-Elevated Split Squat Hold (Loaded)", "desc": "2-3x 20 sec per side", "pattern": "Kniedominant"}, {"name": "Staggered-Stance Hex Bar Deadlift", "desc": "3x 3 per side", "pattern": "Hüftdominant"}, {"name": "Eccentric Resisted Hip Extension", "desc": "2x 6 per side", "pattern": "Hüftdominant"}, {"name": "Single Leg Hip Thrust", "desc": "3x 5-8 per side", "pattern": "Hüftdominant"}, {"name": "Split Stance Barbell Calf Raise", "desc": "2-3x 6 per side"}, {"name": "Barbell Calf Raise Hold", "desc": "2-3x 6-10 sec"}, {"name": "Single Leg Elevated Calf Raise", "desc": "2x 8-14 per side"}, {"name": "Standing Band Hip Circle (Abduction)", "desc": "2x 10 per side"}, {"name": "Pull-Over", "desc": ""}, {"name": "Overhead Squat", "desc": ""}, {"name": "Back Lunge", "desc": ""}, {"name": "Front Lunge", "desc": ""}, {"name": "Side Split Squat", "desc": ""}, {"name": "Side Lunge", "desc": ""}, {"name": "Cable Face Pull", "desc": "", "pattern": "Pull"}, {"name": "Pull-Up", "desc": "3x max. reps", "pattern": "Pull"}, {"name": "Leg Curl", "desc": "", "pattern": "Kniedominant"}, {"name": "Leg Extension", "desc": "", "pattern": "Kniedominant"}, {"name": "Cable Adduction", "desc": "", "pattern": "Hüftdominant"}, {"name": "Cable Abduction", "desc": "", "pattern": "Kniedominant"}, {"name": "Seated Row", "desc": ""}], "accessory": [{"name": "Goblet Squat", "desc": "3-4x 8-10"}, {"name": "Goblet Split Squat", "desc": "3x 8-10 per side"}, {"name": "Front Squat", "desc": "3-4x 6-8"}, {"name": "Deadlift", "desc": "3-4x 6-8"}, {"name": "Trap Bar Deadlift", "desc": "3-4x 6-8"}, {"name": "Romanian Deadlift (RDL)", "desc": "3-4x 8-10"}, {"name": "Hip Thrust", "desc": "3-4x 8-10"}, {"name": "Chin-Ups", "desc": "3x max. reps"}, {"name": "Pull-Ups", "desc": "3x max. reps"}, {"name": "Bent-Over Row", "desc": "3-4x 8-10"}, {"name": "TRX Row", "desc": "3x 10-12"}, {"name": "Cable Row", "desc": "3-4x 10-12"}, {"name": "Push-Up", "desc": "3x max. reps"}, {"name": "Bench Press", "desc": "3-4x 8-10"}, {"name": "Overhead Press", "desc": "3-4x 8-10"}, {"name": "Landmine Press", "desc": "3x 8-10 per side"}, {"name": "Single-Leg RDL", "desc": "3x 8-10 per side"}, {"name": "Bulgarian Split Squat", "desc": "3x 8-10 per side"}, {"name": "Barbell Row", "desc": "3-4x 8-10"}, {"name": "Lat Pulldown", "desc": "3-4x 10-12"}, {"name": "Split Stance Cable Pull", "desc": "3x 8 per side"}, {"name": "Back Squat", "desc": "3x 5"}, {"name": "Dumbbell Fly", "desc": "3x 8"}, {"name": "Landmine Push Press", "desc": "3x 5 per side"}, {"name": "Barbell Hip Thrust", "desc": "3x 5"}, {"name": "Weighted Pull-Up", "desc": "3-4x 5"}, {"name": "Neutral-Grip Pull-Up", "desc": "3-4x 5-8"}, {"name": "Assisted Pull-Up", "desc": "3x 5-8"}, {"name": "Eccentric Neutral-Grip Pull-Up", "desc": "3x 6, 4 sec eccentric"}, {"name": "Floor Pull-Up", "desc": "3x 6-8"}, {"name": "Inverted Row", "desc": "3x 8"}, {"name": "One-Arm Inverted Row", "desc": "3x 6-8 per side"}, {"name": "Single Leg Inverted Row", "desc": "3x 4-6 per side"}, {"name": "Dumbbell Row", "desc": "3x 5-8 per side"}, {"name": "Reverse Fly", "desc": "2x 8-10"}, {"name": "Landmine Shoulder Press", "desc": "3x 5-8 per side"}, {"name": "Single-Arm Dumbbell Press", "desc": "3x 5-8 per side"}, {"name": "Single-Arm Off-Bench Dumbbell Press", "desc": "3x 3-5 per side"}, {"name": "Incline Dumbbell Press", "desc": "3x 5"}, {"name": "Weighted Push-Up", "desc": "2-3x 5"}, {"name": "Landmine Rotational Push Press", "desc": "2-3x 5 per side"}, {"name": "Ring Tricep Extension", "desc": "2x 10"}, {"name": "Tricep Push-Down", "desc": "2x 10"}, {"name": "Barbell Split Squat", "desc": "3-5x 3-5 per side"}, {"name": "Hex Bar Squat", "desc": "3-4x 3-5"}, {"name": "Single Leg Squat (to Box)", "desc": "3x 5 per side"}, {"name": "Walking Lunge", "desc": "3x 8 per side"}, {"name": "Reverse Lunge with Dumbbell", "desc": "3x 5 per side"}, {"name": "Lateral Lunge", "desc": "2-3x 5-8 per side"}, {"name": "Heel-Elevated Split Squat Hold (Loaded)", "desc": "2-3x 20 sec per side"}, {"name": "Staggered-Stance Hex Bar Deadlift", "desc": "3x 3 per side"}, {"name": "Nordic Hamstring Curl", "desc": "3x 5-6"}, {"name": "Resisted Hip Extension", "desc": "2x 10 per side"}, {"name": "Eccentric Resisted Hip Extension", "desc": "2x 6 per side"}, {"name": "Back Extension", "desc": "2-3x 8-10"}, {"name": "Single Leg Hip Thrust", "desc": "3x 5-8 per side"}, {"name": "Seated Calf Raise", "desc": "2-3x 10-12"}, {"name": "Split Stance Barbell Calf Raise", "desc": "2-3x 6 per side"}, {"name": "Barbell Calf Raise Hold", "desc": "2-3x 6-10 sec"}, {"name": "Wall Toe Raise", "desc": "2x 15-20"}, {"name": "Oscillatory Single Leg Calf Raise", "desc": "2x 12-15 per side"}, {"name": "Single Leg Elevated Calf Raise", "desc": "2x 8-14 per side"}, {"name": "Resisted Ankle Dorsiflexion", "desc": "2x 15-20 per side"}, {"name": "Resisted Ankle Eversion", "desc": "2x 15 per side"}, {"name": "Partner-Resisted Ankle Inversion/Eversion", "desc": "2x 8-10 per side"}, {"name": "Standing Band Hip Circle (Abduction)", "desc": "2x 10 per side"}, {"name": "Resisted Hip Internal Rotation", "desc": "2x 10 per side"}, {"name": "Resisted Hip Flexion", "desc": "2x 10 per side"}, {"name": "Resisted Hip Abduction", "desc": "2x 10-12 per side"}], "power": [{"name": "Countermovement Jump", "desc": "3-4x 3-5, maximal height"}, {"name": "Squat Jump", "desc": "3-4x 5"}, {"name": "Broad Jump", "desc": "3-4x 3, maximal distance"}, {"name": "Medball Throw", "desc": "3-4x 5 per side"}, {"name": "Medball Slam", "desc": "3-4x 6-8"}, {"name": "Box Jump", "desc": "3-4x 5"}, {"name": "Lateral Bound", "desc": "3-4x 4 per side"}, {"name": "Power Hang Clean", "desc": ""}, {"name": "Power Hang Snatch", "desc": ""}, {"name": "Clean", "desc": ""}, {"name": "Snatch", "desc": ""}, {"name": "Jerk", "desc": ""}, {"name": "Push Jerk", "desc": ""}, {"name": "Sprint", "desc": ""}, {"name": "Step Up", "desc": ""}, {"name": "Step Up Jump", "desc": ""}, {"name": "Sled Push", "desc": ""}, {"name": "Skater Jumps", "desc": "2x 8 per side"}, {"name": "Hops", "desc": "2x 10"}, {"name": "Cross Line Hop", "desc": "3x 12"}, {"name": "Split Jerk", "desc": "3x 3 per side"}, {"name": "Drop Jump", "desc": ""}, {"name": "Depth Jump", "desc": ""}, {"name": "Drop Squat", "desc": ""}, {"name": "Pogo Jumps", "desc": ""}, {"name": "KB Swing", "desc": ""}, {"name": "Step Up (Approach)", "desc": ""}, {"name": "Step Up Jump (Approach)", "desc": ""}, {"name": "Split Squat Drop", "desc": ""}, {"name": "Depth Drop", "desc": ""}, {"name": "Split Jump", "desc": ""}, {"name": "Hurdle Jump", "desc": "3-4x 4, maximal height"}, {"name": "Power Snatch", "desc": "4-6x 2-3, technical focus"}, {"name": "Jump Squat", "desc": "3-4x 3-5"}, {"name": "Power Clean & Jerk", "desc": "4-6x 1-2, technical focus"}, {"name": "Hang Power Clean", "desc": "3x 3"}, {"name": "High Pull", "desc": "3-4x 5"}, {"name": "Split Snatch", "desc": "3x 3 per side"}, {"name": "Split Switch", "desc": "3x 3 per side"}, {"name": "Split Swing", "desc": "2-3x 4 per side"}, {"name": "Oscillatory Split Squat", "desc": "2-3x 8-10 per side"}, {"name": "Medball Bound", "desc": "3x 4 per side"}, {"name": "Medball Lateral Slam", "desc": "3-4x 6 per side"}, {"name": "Wall Push", "desc": "2x 8 sec per side"}, {"name": "Mid-Thigh Pull (IMTP)", "desc": "3x 5 sec, maximal effort"}, {"name": "Deadlift to Clean Pull", "desc": "3x 3 per side"}, {"name": "Countermovement Jump (CMJ)", "desc": "3-4x 3-5, maximal height"}, {"name": "Medicine Ball Rotational Throw", "desc": "3-4x 5 per side"}, {"name": "Medicine Ball Slam", "desc": "3-4x 6-8"}, {"name": "Kettlebell Swing", "desc": "3-4x 10-12"}, {"name": "Lateral Skater Jumps", "desc": "2x 8 per side"}, {"name": "Single Leg Hops", "desc": "2x 10"}, {"name": "SL Medial Hop", "desc": "2x 12"}, {"name": "Single Leg Box Jump", "desc": "3x 3"}, {"name": "Single Leg Stop", "desc": "2 sets"}, {"name": "Dumbbell Jump Squat", "desc": "3-4x 3-5"}, {"name": "Barbell High Pull", "desc": "3-4x 5"}, {"name": "Dumbbell Split Snatch", "desc": "3x 3 per side"}, {"name": "Kettlebell Split Switch", "desc": "3x 3-4 per side"}, {"name": "Dumbbell Split Switch", "desc": "3x 3 per side"}, {"name": "Dumbbell Split Jump", "desc": "2-3x 3-4 per side"}, {"name": "Kettlebell Split Swing", "desc": "2-3x 4 per side"}, {"name": "Band-Accelerated Split Jump", "desc": "2-3x 2-3 per side"}, {"name": "Step-Up Jump on Plate", "desc": "2-3x 3-4 per side"}, {"name": "Medicine Ball Diagonal Bound", "desc": "3x 4 per side"}, {"name": "Medicine Ball Lateral Slam", "desc": "3-4x 6 per side"}, {"name": "Lateral Medicine Ball Throw", "desc": "3x 5 per side"}, {"name": "Single Leg Overcoming Isometric", "desc": "2-3x 3 sec per side, maximal effort vs. fixed resistance"}, {"name": "Split Stance Overcoming Isometric", "desc": "2-3x 3 sec, maximal effort vs. fixed resistance"}, {"name": "Isometric Wall Push", "desc": "2x 8 sec per side"}, {"name": "Isometric Mid-Thigh Pull (IMTP)", "desc": "3x 5 sec, maximal effort"}, {"name": "Single-Leg Deadlift to Clean Pull", "desc": "3x 3 per side"}, {"name": "Hang Power Snatch", "desc": ""}, {"name": "Push Press", "desc": ""}], "core": [{"name": "Plank", "desc": "3x 30-45 sec"}, {"name": "Plank March", "desc": "3x 8-10 per side"}, {"name": "Shoulder Taps", "desc": "3x 10-12 per side"}, {"name": "Side Plank", "desc": "3x 20-30 sec per side"}, {"name": "Copenhagen Plank", "desc": "3x 15-20 sec per side"}, {"name": "Side Plank Crunch", "desc": "3x 8-10 per side"}, {"name": "Side Plank March", "desc": "3x 8-10 per side"}, {"name": "Side Plank Twist", "desc": "3x 8-10 per side"}, {"name": "Plank to PUPP", "desc": "3x 8-10"}, {"name": "Medball Twist", "desc": "3x 10-12 per side"}, {"name": "Cook Bridge", "desc": "3x 10-12"}, {"name": "Pallof Press Hold", "desc": "3x 20-30 sec per side"}, {"name": "Pallof Press", "desc": "3x 10-12 per side"}, {"name": "Get-Up", "desc": "3-5x per side, controlled"}, {"name": "Halo", "desc": "3x 8-10 per direction"}, {"name": "Suitcase Carry", "desc": "3x 20-30m per side"}, {"name": "Farmer's Carry", "desc": "3x 20-30m"}, {"name": "Dead Bug", "desc": "3x 8-10 per side"}, {"name": "Bird Dog", "desc": "3x 8-10 per side"}, {"name": "Ab Rollout", "desc": "3x 8-10"}, {"name": "Hollow Hold", "desc": "3x 20-30 sec"}, {"name": "Renegade Row", "desc": "3x 6-8 per side"}, {"name": "Back Extension", "desc": "3x 10-12"}, {"name": "V-Up", "desc": "3x 10"}, {"name": "Side Plank Abduction", "desc": "3x 5 per side"}, {"name": "Glute Bridge Slides", "desc": ""}, {"name": "Glute Bridge", "desc": ""}, {"name": "Cook Bridge Marching", "desc": "3x 6-8 per side"}, {"name": "SL Hamstring Bridge Hold on Toes", "desc": "3x 5 sec per side"}, {"name": "Standing Pallof Press", "desc": "3x 5 per side"}, {"name": "Side Plank Advanced", "desc": "3x 5 per side"}, {"name": "Cable Chop", "desc": ""}, {"name": "Cable Lift", "desc": ""}, {"name": "Split Stance Pallof Rotation", "desc": "3x 6-8 per side"}, {"name": "Split Stance Pallof Press & Raise", "desc": "2-3x 8 per side"}, {"name": "GHD Sit-Up", "desc": "3x 10"}, {"name": "Single Leg Hamstring Slider Curl", "desc": "3x 5-8 per side"}, {"name": "Single Leg Stability Ball Hamstring Curl", "desc": "3x 5-8 per side"}, {"name": "Stability Ball Pike-Up", "desc": "3x 5-8"}, {"name": "Stability Ball Stir-the-Pot", "desc": "3x 6 per direction"}, {"name": "Side Hollow Hold", "desc": "2-3x 15-20 sec per side"}, {"name": "Hollow Hold to Superman", "desc": "3x 3 per direction"}, {"name": "Hanging Leg Raise", "desc": "3x 6-8"}, {"name": "Hanging Medicine Ball Raise", "desc": "3x 8"}, {"name": "Single Leg GHD Medicine Ball Catch", "desc": "3x 5 per side"}, {"name": "Single Leg Hamstring Catch at GHD", "desc": "3x 5 per side"}, {"name": "Supine Hamstring Catch", "desc": "3x 5 per side"}, {"name": "Da Vinci Plank", "desc": "2-3x 15 sec per side"}, {"name": "Side Plank with Flexion", "desc": "2-3x 8 per side"}, {"name": "Hex Bar Single-Leg Rotation", "desc": "3x 4 per side"}, {"name": "Sandbag Rotation", "desc": "3x 5 per side"}, {"name": "Hanging Knee Raise", "desc": "3x 6-8"}, {"name": "Plank Pull Through", "desc": ""}, {"name": "Nordic Hamstring Curl", "desc": ""}, {"name": "Plank Spiderman Crunch", "desc": ""}, {"name": "PUPP to Plank", "desc": "3x 8-10"}, {"name": "MB Twist", "desc": "3x 10-12 per side"}, {"name": "Cook Bridge — Marching", "desc": "3x 6-8 per side"}, {"name": "Cook Bridge — Single Leg", "desc": "3x 6-8 per side"}, {"name": "Get-Up (Turkish Get-Up)", "desc": "3-5x per side, controlled"}, {"name": "Ab Wheel Rollout", "desc": "3x 8-10"}, {"name": "Fitball Rollout", "desc": "3x 8"}, {"name": "Pallof Rotation", "desc": "3x 5 per side"}, {"name": "Russian Twist", "desc": "3x 10-20"}, {"name": "Ab Wheel Rollout — Diagonal", "desc": "3x 4-6 per side"}, {"name": "Plank Pull-Through", "desc": "3x 5 per side"}, {"name": "Weighted Glute Bridge March", "desc": "2-3x 8 per side"}, {"name": "Uneven Carry", "desc": "3x 15-20m per side"}, {"name": "Pallof Press Rotation", "desc": "3x 5 per side"}], "dynamic": [{"name": "Knee Hug", "desc": "1 length, walking"}, {"name": "Quad Pull", "desc": "1 length, walking"}, {"name": "Handwalk", "desc": "1 length, walk out to push-up and back"}, {"name": "World's Greatest Stretch", "desc": "5x per side"}, {"name": "Lunge & Twist", "desc": "6x per side"}, {"name": "Lunge & Bend", "desc": "6x per side"}, {"name": "Deep Squat Progression", "desc": "6-8x, hold 2 sec at bottom"}, {"name": "Frankenstein Walk", "desc": "1 length"}, {"name": "Leg Cradle", "desc": "1 length, walking"}, {"name": "Lateral Lunge Walk", "desc": "1 length"}, {"name": "High Knees", "desc": "1 length, easy tempo"}, {"name": "Butt Kicks", "desc": "1 length, easy tempo"}, {"name": "Carioca", "desc": "1 length per direction"}, {"name": "A-Skip", "desc": "1 length"}, {"name": "Inchworm", "desc": "1 length"}], "mobility": [{"name": "Knee to Wall", "desc": "8x per side, knee tracks over toes"}, {"name": "Ankle Circles", "desc": "5x per direction, per side"}, {"name": "Ankle Tilts", "desc": "8x per side"}, {"name": "Hip Rotation", "desc": "5x per side"}, {"name": "Camel & Cow", "desc": "6-8x, thoracic extension"}, {"name": "90/90 Hip Switch", "desc": "6x per side, controlled transition"}, {"name": "Shin Box", "desc": "6x per side"}, {"name": "Wall Angels", "desc": "8-10x, ribs down"}, {"name": "Couch Stretch", "desc": "30-45 sec per side"}, {"name": "Adductor Rock-Back", "desc": "8x per side"}, {"name": "Thread the Needle", "desc": "6x per side"}, {"name": "Spiderman with Reach", "desc": "6x per side"}, {"name": "Baby Rockers", "desc": ""}, {"name": "Floor Angels", "desc": ""}, {"name": "Hip Rotation — Sitting", "desc": "5x per side, controlled"}, {"name": "Hip Rotation — Standing", "desc": "5x per side"}, {"name": "Toe Touch", "desc": "8-10x, slow tempo"}, {"name": "BWS Rotation (Thoracic Rotation, Quadruped)", "desc": "6x per side, eyes follow hand"}, {"name": "Wall Slides", "desc": "8-10x, ribs down"}, {"name": "Scorpion", "desc": "6x per side"}, {"name": "Camel", "desc": "6-8x, thoracic extension"}, {"name": "Cat", "desc": "6-8x, segmental spinal flexion"}, {"name": "Half-Kneeling Hip Flexor Stretch", "desc": "30-45 sec per side"}, {"name": "T-Spine Rotation", "desc": ""}, {"name": "Deep Squat", "desc": ""}], "conditioning": [{"name": "30-15 IFT Intervals", "desc": "paced from VIFT"}, {"name": "Shuttle Runs", "desc": "6-8x 20m, 20 sec rest"}, {"name": "Bike Intervals", "desc": "6x 30 sec hard / 90 sec easy"}, {"name": "Assault Bike Sprints", "desc": "6-8x 15-20 sec hard / 60 sec easy"}, {"name": "Tempo Runs", "desc": "8-10x 100m, 90 sec rest"}, {"name": "Repeated Sprints", "desc": "6x 20m, 15 sec rest"}, {"name": "Row Intervals", "desc": "6x 250m, 60 sec rest"}, {"name": "Battle Ropes", "desc": "6-8x 20-30 sec"}, {"name": "Lateral Crossover", "desc": "3 sets"}, {"name": "Lateral Shuffle", "desc": "3 sets"}, {"name": "Lateral Run", "desc": "3 sets"}, {"name": "Lateral Shuffle Reaction Drill", "desc": "2 sets"}, {"name": "Shooting & Running Drill", "desc": "2 sets"}, {"name": "Lateral Carioca", "desc": "2 sets"}, {"name": "Butt Kicks", "desc": "2 sets"}, {"name": "Circle Skip", "desc": "3 sets"}, {"name": "Accelerations", "desc": "10 sets"}]}, "options": ["standing", "half-kneeling", "tall-kneeling", "single leg", "double leg", "single arm", "double arm", "rear foot elevated", "front foot elevated", "staggered stance", "lunge position", "quadruped", "isometric", "sitting", "lateral", "heels elevated", "PUPP", "split stance", "supine", "prone", "chest-supported", "bilateral", "unilateral", "alternating", "rotational", "assisted", "narrow grip", "incline", "decline", "bodyweight", "neutral grip", "wide grip", "loaded", "KB", "BB", "DB", "Trapbar", "single leg landing", "weighted", "eccentric", "concentric", "LM", "seated"]};
+  const CATS_ALL = Object.keys(KATALOG.db);
+  const LBL = { strength:'Strength', accessory:'Accessory', power:'Power', core:'Core', dynamic:'Dynamic', mobility:'Mobility', conditioning:'Conditioning' };
 
-  // Neue Liste einer Kategorie + Änderungsprotokoll
-  function convertList(list, log){
-    const out = [], have = new Set(), removed = [];
-    const push = (e) => { if(!have.has(e.name.toLowerCase())){ have.add(e.name.toLowerCase()); out.push(e); return true; } return false; };
-    list.forEach(ex => {
-      const r = R[ex.name];
-      if(!r){ push(ex); return; }
-      if(r.alias){ removed.push(ex.name); if(!log.some(l => l.from === ex.name)) log.push({ from: ex.name, to: [r.alias], alias: true }); return; }
-      const base = r.base || ex.name;
-      const pat = r.pattern || ex.pattern;
-      const made = [];
-      if(r.keep) push(Object.assign({}, ex, pat !== undefined ? { pattern: pat } : {}));
-      else removed.push(ex.name);
-      r.v.forEach(p => {
-        const e = { name: p + ' ' + base, desc: ex.desc || '' };
-        if(pat !== undefined) e.pattern = pat;
-        if(push(e)) made.push(e.name);
-      });
-      if(!log.some(l => l.from === ex.name)) log.push({ from: ex.name, to: made, keep: !!r.keep });
-    });
-    // Ziele der Zusammenführungen sicherstellen (falls die Quelle nicht in dieser Liste war)
-    log.filter(l => l.alias).forEach(l => { if(!have.has(l.to[0].toLowerCase())){ const src = list.find(e => e.name === l.from) || {}; push({ name: l.to[0], desc: src.desc || '', pattern: src.pattern }); } });
-    return { out, removed };
-  }
   function plan(){
-    const res = {}, log = {};
-    LISTS.forEach(k => { if(Array.isArray(DB[k])){ log[k] = []; res[k] = convertList(DB[k], log[k]); } });
-    const all = []; const seen = new Set();
-    POSITIONS.concat(OPTIONS).forEach(v => { const t = String(v || '').trim(); if(!t || IMPL.includes(t.toLowerCase()) || seen.has(t.toLowerCase())) return; seen.add(t.toLowerCase()); all.push(t); });
-    const droppedOpts = POSITIONS.concat(OPTIONS).filter(v => IMPL.includes(String(v).trim().toLowerCase()));
-    return { res, log, vocab: all, droppedOpts };
+    const add = {};
+    CATS_ALL.forEach(k => {
+      const have = new Set((Array.isArray(DB[k]) ? DB[k] : []).map(e => String(e.name).trim().toLowerCase()));
+      add[k] = KATALOG.db[k].filter(e => !have.has(e.name.toLowerCase()));
+    });
+    const vocab = [], seen = new Set();
+    OPTIONS.concat(POSITIONS, KATALOG.options).forEach(v => { const t = String(v || '').trim(); if(!t || seen.has(t.toLowerCase())) return; seen.add(t.toLowerCase()); vocab.push(t); });
+    const before = new Set(OPTIONS.concat(POSITIONS).map(v => String(v).trim().toLowerCase()));
+    return { add, vocab, newOpts: vocab.filter(v => !before.has(v.toLowerCase())) };
   }
   function apply(p){
-    const rm = new Set(DB.__removed || []);
-    LISTS.forEach(k => { if(p.res[k]){ DB[k] = p.res[k].out; p.res[k].removed.forEach(n => rm.add(n)); } });
-    DB.__removed = Array.from(rm);
+    CATS_ALL.forEach(k => { if(!Array.isArray(DB[k])) DB[k] = []; p.add[k].forEach(e => DB[k].push(JSON.parse(JSON.stringify(e)))); });
     DB[MARK] = new Date().toISOString();
     saveDB();
     OPTIONS.length = 0; p.vocab.forEach(v => OPTIONS.push(v));
@@ -119,29 +39,24 @@
   // ---------- Vorschau-Dialog ----------
   function showPreview(){
     const p = plan();
-    const LBL = { strength:'Strength', accessory:'Accessory', power:'Power', core:'Core' };
     let n = 0;
-    const rows = LISTS.filter(k => p.log[k] && p.log[k].length).map(k => {
-      n += p.log[k].length;
-      return `<h4 style="margin:14px 0 6px;">${LBL[k]}</h4><table class="tpk-tbl">` + p.log[k].map(l =>
-        `<tr><td>${escapeHtml(l.from)}</td><td>&rarr;</td><td>${l.alias ? 'zusammengef&uuml;hrt mit <b>' + escapeHtml(l.to[0]) + '</b>' : (l.keep ? '<span class="tpk-keep">bleibt</span> + ' : '') + l.to.map(x => '<b>' + escapeHtml(x) + '</b>').join(', ')}</td></tr>`).join('') + '</table>';
-    }).join('');
+    const rows = CATS_ALL.filter(k => p.add[k].length).map(k => { n += p.add[k].length;
+      return '<h4 style="margin:14px 0 6px;">' + LBL[k] + ' <span style="color:#777;font-weight:400;">(+' + p.add[k].length + ')</span></h4><div class="tpk-names">' +
+        p.add[k].map(e => '<span>' + escapeHtml(e.name) + (e.desc ? ' <i>' + escapeHtml(e.desc) + '</i>' : '') + '</span>').join('') + '</div>'; }).join('');
     const ov = document.createElement('div');
     ov.className = 'tpk-ov';
-    ov.innerHTML = `<div class="tpk-box" role="dialog" aria-modal="true">
-      <h3 style="margin:0 0 6px;">Übungskatalog umstellen (Vorschau)</h3>
-      <p style="margin:0 0 8px;color:#555;font-size:13px;">${n} Übungen werden nach dem Gerät benannt (BB = Langhantel, KB = Kettlebell, DB = Kurzhantel, LM = Landmine) bzw. zusammengeführt.
-      Beschreibung und Bewegungsmuster werden übernommen. <b>Positionen und Optionen</b> werden zu einer Liste <b>„Optionen“</b> (${p.vocab.length} Einträge, mehrere je Übung wählbar);
-      ${p.droppedOpts.length ? 'entfernt werden die Geräte-Optionen ' + p.droppedOpts.map(escapeHtml).join(', ') + '.' : ''}
-      Bestehende Pläne bleiben unverändert.</p>
-      <div class="tpk-scroll">${rows}</div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
-        <button class="ghost" data-x="later">Später</button><button data-x="ok">Umstellen</button></div></div>`;
+    ov.innerHTML = '<div class="tpk-box" role="dialog" aria-modal="true">' +
+      '<h3 style="margin:0 0 6px;">Übungskatalog abgleichen (Vorschau)</h3>' +
+      '<p style="margin:0 0 8px;color:#555;font-size:13px;">' + (n ? '<b>' + n + ' Übungen</b> aus der anderen App werden ergänzt (mit Beschreibung und Bewegungsmuster). ' : 'Der Übungskatalog ist schon vollständig. ') +
+      'Nichts wird umbenannt oder gelöscht. <b>Positionen und Optionen</b> werden zu einer Liste <b>„Optionen“</b> (' + p.vocab.length + ' Einträge inkl. BB, KB, DB, LM, Trapbar; je Übung mehrere wählbar)' +
+      (p.newOpts.length ? ', neu: ' + p.newOpts.map(escapeHtml).join(', ') : '') + '. Bestehende Pläne bleiben unverändert.</p>' +
+      (rows ? '<div class="tpk-scroll">' + rows + '</div>' : '') +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;"><button class="ghost" data-x="later">Später</button><button data-x="ok">Übernehmen</button></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener('click', e => {
       const x = e.target.getAttribute && e.target.getAttribute('data-x');
       if(x === 'later' || e.target === ov) ov.remove();
-      if(x === 'ok'){ apply(p); ov.remove(); refreshBanner(); if(typeof toast === 'function') toast('Übungskatalog umgestellt.'); }
+      if(x === 'ok'){ apply(p); ov.remove(); refreshBanner(); if(typeof toast === 'function') toast('Übungskatalog abgeglichen, Optionen zusammengelegt.'); }
     });
   }
 
@@ -150,8 +65,7 @@
     .tpk-ov{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:3000;display:flex;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto;}
     .tpk-box{background:#fff;border-radius:12px;padding:18px 20px;max-width:760px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.25);}
     .tpk-scroll{max-height:55vh;overflow:auto;border:1px solid #e3e7ea;border-radius:8px;padding:4px 10px 10px;}
-    .tpk-tbl{border-collapse:collapse;width:100%;font-size:12.5px;} .tpk-tbl td{padding:3px 6px;border-bottom:1px solid #f0f2f4;vertical-align:top;}
-    .tpk-tbl td:first-child{white-space:nowrap;color:#555;} .tpk-keep{color:#1f6b3d;}
+    .tpk-names{display:flex;flex-direction:column;gap:2px;font-size:12.5px;} .tpk-names i{color:#777;font-style:normal;margin-left:6px;}
     .tpk-banner{background:#fff7e6;border:1px solid #f0d49a;border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
     .tpo{position:relative;min-width:150px;}
     .tpo-btn{display:flex;flex-wrap:wrap;gap:3px;align-items:center;min-height:30px;padding:3px 24px 3px 6px;border:1px solid #cfd6dc;border-radius:6px;background:#fff;cursor:pointer;position:relative;font-size:12px;text-align:left;width:100%;box-sizing:border-box;}
@@ -175,7 +89,7 @@
     if(!anchor || !anchor.parentNode) return;
     b = document.createElement('div');
     b.id = 'tpkBanner'; b.className = 'tpk-banner';
-    b.innerHTML = '<span>Neu: Übungen nach Gerät (BB/KB/DB/LM) und eine gemeinsame Liste „Optionen“ mit Mehrfachauswahl.</span><button type="button" id="tpkGo">Vorschau &amp; umstellen</button>';
+    b.innerHTML = '<span>Neu: vollständiger Übungskatalog (beide Apps) und eine gemeinsame Liste „Optionen“ mit Mehrfachauswahl (inkl. BB, KB, DB, LM).</span><button type="button" id="tpkGo">Vorschau &amp; umstellen</button>';
     anchor.parentNode.parentNode.insertBefore(b, anchor.parentNode.nextSibling);
     b.querySelector('#tpkGo').onclick = showPreview;
   }
