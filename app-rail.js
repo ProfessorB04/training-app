@@ -6,14 +6,14 @@
 (function () {
   var ITEMS = [
     { href: "index.html", icon: "&#127968;", label: "Dashboard", match: [], show: "all" },
-    { href: "index.html#trainingsplan", icon: "&#128203;", label: "Trainingsplanung", match: ["trainingsplan.html"], perm: "trainingsplan" },
+    { href: "index.html#trainingsplan", icon: "&#128203;", label: "Trainingsplanung", match: ["trainingsplan.html", "warmup.html"], perm: "trainingsplan" },
     { href: "index.html#meinplan", icon: "&#127947;", label: "Mein Trainingsplan", match: [], perm: "meinplan", athleteOnly: true },
     { href: "index.html#condition", icon: "&#9201;&#65039;", label: "Conditioning", match: [], perm: "condition", athleteOnly: true },
     { href: "index.html#loadmanagement", icon: "&#128200;", label: "Load Management", match: ["loadmanagement.html"], show: "staff" },
     { href: "index.html#srpe", icon: "&#128200;", label: "Session-RPE", match: [], perm: "srpe", athleteOnly: true },
     { href: "index.html#wellness", icon: "&#128154;", label: "Wellness-Check", match: [], perm: "wellness", athleteOnly: true },
     { href: "index.html#testungen", icon: "&#129514;", label: "Testungen & Assessments", match: ["test-"], show: "staff" },
-    { href: "warmup.html", icon: "&#128293;", label: "Warm-Up", match: ["warmup.html"], perm: "warmup" },
+    { href: "warmup.html", icon: "&#128293;", label: "Warm-Up", match: ["warmup.html"], perm: "warmup", athleteOnly: true },
     { href: "index.html#athleten", icon: "&#127939;", label: "Athletenverwaltung", match: [], show: "staff" },
     { href: "index.html#team", icon: "&#128101;", label: "Nutzerverwaltung", match: [], show: "admin" }
   ];

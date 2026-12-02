@@ -26,6 +26,11 @@ function renderTpHub(profile) {
         <span class="mc-title">Correctives</span>
         <span class="mc-sub">Individuelle Hausaufgaben je Athlet:in: Schwerpunkte, &Uuml;bungen mit Erl&auml;uterung, Anzahl/Dauer und H&auml;ufigkeit &mdash; zum Abhaken in der App</span>
       </button>
+      <a class="menu-card tint-warm" href="warmup.html" style="text-decoration:none;">
+        <span class="mc-icon">&#128293;</span>
+        <span class="mc-title">Warm-Up</span>
+        <span class="mc-sub">Mobility-, Dynamic-, Runner&rsquo;s-ABC-Bibliothek, Warm-Up-Sessions</span>
+      </a>
       <button class="menu-card tint-load" type="button" id="tpEvalBtn">
         <span class="mc-icon">&#128202;</span>
         <span class="mc-title">Auswertung Trainingspl&auml;ne</span>

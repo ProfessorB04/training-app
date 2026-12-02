@@ -93,7 +93,7 @@ const NAV_ITEMS = [
   { key: 'srpe', label: 'Session-RPE', icon: '&#128200;', show: p => isAthlete(p) && can(p, 'srpe') },
   { key: 'wellness', label: 'Wellness-Check', icon: '&#128154;', show: p => isAthlete(p) && can(p, 'wellness') && p._healthOk !== false },
   { key: 'testungen', label: 'Testungen & Assessments', icon: '&#129514;', show: p => isStaff(p) },
-  { key: 'warmup', label: 'Warm-Up', icon: '&#128293;', show: p => !isCoach(p) && can(p, 'warmup') },
+  { key: 'warmup', label: 'Warm-Up', icon: '&#128293;', show: p => !isCoach(p) && !isStaff(p) && can(p, 'warmup') },   // Staff: Warm-Up liegt in der Trainingsplanung
   { key: 'scouting', label: 'Scouting', icon: '&#127936;', show: p => isStaff(p) || isCoach(p) || (isAthlete(p) && !!p._scHas) },
   { key: 'athleten', label: 'Athletenverwaltung', icon: '&#127939;', show: p => isStaff(p) },
   { key: 'team', label: 'Nutzerverwaltung', icon: '&#128101;', show: p => isAdmin(p) },
@@ -103,6 +103,7 @@ const NAV_ITEMS = [
 // Zentrale Navigation (Seitenleiste, Kacheln, Sprungziele #…)
 function navigate(profile, key) {
   const item = NAV_ITEMS.find(x => x.key === key);
+  if (key === 'warmup' && isStaff(profile)) { window.location.href = 'warmup.html'; return; }       // Staff: Warm-Up liegt in der Trainingsplanung
   if (key === 'condition' && isStaff(profile)) { renderConditionHub(profile); return; }   // Staff: Conditioning liegt in der Trainingsplanung
   if (key === 'correctives' && isStaff(profile)) { renderCrHub(profile); return; }      // Staff: Correctives liegt in der Trainingsplanung
   if (!item || !item.show(profile)) { renderMenu(profile); return; }
