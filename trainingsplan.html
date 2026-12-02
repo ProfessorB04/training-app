@@ -338,7 +338,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     </div>
     <div>
       <button id="btnManageAthletes">Athleten verwalten</button>
-      <button id="btnManageDb">Übungen / Positionen / Optionen verwalten</button>
+      <button id="btnManageDb">Übungen / Optionen verwalten</button>
     </div>
   </header>
 
@@ -419,7 +419,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       <button type="button" class="small" id="dbExpandAll">Alle aufklappen</button>
       <button type="button" class="small" id="dbCollapseAll">Alle einklappen</button>
     </div>
-    <h3 style="font-size:14px; margin:18px 0 8px;">Positionen &amp; Optionen</h3>
+    <h3 style="font-size:14px; margin:18px 0 8px;">Optionen</h3>
     <div id="vocabBlocks"></div>
     <h3 style="font-size:14px; margin:22px 0 8px; border-top:1px solid var(--grid); padding-top:16px;">Übungsdatenbank</h3>
     <div id="dbCatBlocks"></div>
@@ -894,8 +894,9 @@ function loadDB(){
           db[c.key] = JSON.parse(JSON.stringify(DEFAULT_DB[c.key] || []));
         } else {
           const existingNames = new Set(db[c.key].map(e=>e.name));
+          const removedNames = new Set(Array.isArray(db.__removed) ? db.__removed : []);   // umbenannt/zusammengeführt (tp_katalog.js) → nicht wieder anlegen
           (DEFAULT_DB[c.key]||[]).forEach(defEx=>{
-            if(!existingNames.has(defEx.name)){
+            if(!existingNames.has(defEx.name) && !removedNames.has(defEx.name)){
               db[c.key].push(JSON.parse(JSON.stringify(defEx)));
               existingNames.add(defEx.name);
             }
@@ -1499,7 +1500,7 @@ function buildCategorySection(d, cat){
     const table = document.createElement('table');
     table.className = 'ex-table';
     table.innerHTML = `<thead><tr>
-        <th>Übung</th><th>Position</th><th>Option</th><th>Vorgabe</th><th>Notiz</th><th></th>
+        <th>Übung</th><th>Optionen</th><th>Vorgabe</th><th>Notiz</th><th></th>
       </tr></thead>`;
     const tbody = document.createElement('tbody');
     list.forEach((item, idx)=>{
@@ -1509,8 +1510,7 @@ function buildCategorySection(d, cat){
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td class="name-cell"><input type="text" data-f="name" value="${escapeAttr(item.name)}"></td>
-        <td class="sel-cell">${vocabSelectHtml('position', POSITIONS, item.position)}</td>
-        <td class="sel-cell">${vocabSelectHtml('option', OPTIONS, item.option)}</td>
+        <td class="sel-cell opt-cell"></td>
         <td class="preset-cell"><input type="text" data-f="preset" placeholder="z. B. 3x45 Sek." value="${escapeAttr(item.preset)}"></td>
         <td class="note-cell"><input type="text" data-f="note" value="${escapeAttr(item.note)}"></td>
         <td class="mv-cell">
@@ -1524,6 +1524,7 @@ function buildCategorySection(d, cat){
       tr.querySelectorAll('select').forEach(selEl=>{
         selEl.addEventListener('change', ()=>{ item[selEl.dataset.f] = selEl.value; saveState(true); });
       });
+      if(window.tpOptMount) tpOptMount(tr.querySelector('.opt-cell'), item, ()=>saveState(true));   // Optionen (Mehrfachauswahl), tp_katalog.js
       tr.querySelector('[data-act=del]').addEventListener('click', ()=>{
         list.splice(idx,1); renderPanels();
       });
@@ -1793,10 +1794,10 @@ function renderDbModal(){
 function renderVocabBlocks(){
   const container = document.getElementById('vocabBlocks');
   container.innerHTML = "";
+  // Seit 2026-12: eine gemeinsame Liste „Optionen“ (Positionen + Ausführung); alte Positionen nur anzeigen, solange vorhanden
   const specs = [
-    {title:"Positions", list:POSITIONS, key:'positions'},
-    {title:"Options / Variations", list:OPTIONS, key:'options'},
-  ];
+    {title:"Optionen (Position, Ausführung …)", list:OPTIONS, key:'options'},
+  ].concat(POSITIONS.length ? [{title:"Positionen (alt – bei der Katalog-Umstellung in Optionen übernommen)", list:POSITIONS, key:'positions'}] : []);
   specs.forEach(spec=>{
     const blockKey = 'vocab_' + spec.key;
     const block = document.createElement('details');
@@ -3035,6 +3036,7 @@ if(window.__tpSeedInfo){
 <script src="tp_progression.js?v=20261121c"></script>
 <script src="tp_board.js?v=20261121c"></script>
 <script src="tp_base.js?v=20261125a"></script>
+<script src="tp_katalog.js?v=20261202a"></script>
 <script>
 /* Trainings-App: Anbindung Athletenverwaltung */
 (function(){
