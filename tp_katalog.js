@@ -70,11 +70,13 @@
     .tpo{position:relative;min-width:150px;}
     .tpo-btn{display:flex;flex-wrap:wrap;gap:3px;align-items:center;min-height:30px;padding:3px 24px 3px 6px;border:1px solid #cfd6dc;border-radius:6px;background:#fff;cursor:pointer;position:relative;font-size:12px;text-align:left;width:100%;box-sizing:border-box;}
     .tpo-btn::after{content:'▾';position:absolute;right:7px;top:50%;transform:translateY(-50%);color:#777;}
-    .tpo-chip{background:#e8eefc;color:#1d3fa8;border-radius:10px;padding:1px 7px;white-space:nowrap;}
+    .tpo-chip{display:inline-flex;align-items:center;gap:2px;background:#e8eefc;color:#1d3fa8;border-radius:10px;padding:1px 3px 1px 8px;white-space:nowrap;}
+    .tpo-x{border:0 !important;background:transparent !important;color:#1d3fa8 !important;font-size:14px;line-height:1;width:18px;height:18px;padding:0 !important;margin:0 !important;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-shadow:none !important;min-width:0 !important;}
+    .tpo-x:hover{background:#cdd9f7 !important;}
     .tpo-ph{color:#999;}
-    .tpo-pop{position:absolute;z-index:2500;top:100%;left:0;margin-top:3px;background:#fff;border:1px solid #cfd6dc;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);width:240px;padding:6px;}
+    .tpo-pop{position:fixed;z-index:4000;background:#fff;border:1px solid #cfd6dc;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;box-sizing:border-box;}
     .tpo-pop input[type=search]{width:100%;box-sizing:border-box;padding:5px 7px;border:1px solid #d6dde3;border-radius:6px;margin-bottom:4px;font-size:12.5px;}
-    .tpo-list{max-height:240px;overflow:auto;}
+    .tpo-list{max-height:320px;overflow:auto;}
     .tpo-list label{display:flex;gap:7px;align-items:center;padding:3px 4px;border-radius:5px;cursor:pointer;font-size:12.5px;}
     .tpo-list label:hover{background:#f2f5f8;} .tpo-list input{margin:0;}
     .tpo-foot{display:flex;justify-content:space-between;margin-top:4px;font-size:12px;} .tpo-foot button{font-size:12px;padding:3px 8px;}`;
@@ -97,25 +99,53 @@
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refreshBanner); else refreshBanner();
 
   // ---------- Optionen: Mehrfachauswahl je Übung ----------
+  // Kärtchen mit × zum Entfernen; Auswahlliste schwebt über der Seite (am <body>, position:fixed),
+  // damit sie nicht von Tabellen/Abschnitten abgeschnitten wird – klappt nach oben auf, wenn unten Platz fehlt.
   function selected(item){
     const vals = [].concat(String(item.position || '').split(','), String(item.option || '').split(',')).map(s => s.trim()).filter(Boolean);
     return vals.filter((v, i) => vals.findIndex(x => x.toLowerCase() === v.toLowerCase()) === i);
   }
   let openPop = null;
   function closePop(){ if(openPop){ openPop.remove(); openPop = null; } }
-  document.addEventListener('mousedown', e => { if(openPop && !openPop.contains(e.target) && !(openPop.__btn && openPop.__btn.contains(e.target))) closePop(); });
+  document.addEventListener('mousedown', e => { if(openPop && !openPop.contains(e.target) && !(openPop.__anchor && openPop.__anchor.contains(e.target))) closePop(); });
   document.addEventListener('keydown', e => { if(e.key === 'Escape') closePop(); });
+  window.addEventListener('resize', closePop);
+  document.addEventListener('scroll', e => { if(openPop && !openPop.contains(e.target)) closePop(); }, true);
+
+  function place(pop, anchor){
+    const r = anchor.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth;
+    const below = vh - r.bottom - 10, above = r.top - 10;
+    const up = below < 300 && above > below;
+    const avail = Math.max(160, Math.min(460, up ? above : below));
+    pop.style.left = Math.max(8, Math.min(r.left, vw - pop.offsetWidth - 8)) + 'px';
+    pop.style.width = Math.max(240, r.width) + 'px';
+    if(up){ pop.style.top = ''; pop.style.bottom = (vh - r.top + 3) + 'px'; } else { pop.style.bottom = ''; pop.style.top = (r.bottom + 3) + 'px'; }
+    pop.querySelector('.tpo-list').style.maxHeight = (avail - 90) + 'px';
+  }
 
   window.tpOptMount = function(cell, item, onChange){
     const wrap = document.createElement('div'); wrap.className = 'tpo';
-    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tpo-btn';
-    const draw = () => { const s = selected(item); btn.innerHTML = s.length ? s.map(v => '<span class="tpo-chip">' + escapeHtml(v) + '</span>').join('') : '<span class="tpo-ph">—</span>'; btn.title = s.join(', '); };
+    const btn = document.createElement('div'); btn.className = 'tpo-btn'; btn.tabIndex = 0; btn.setAttribute('role', 'button');
+    const setVals = vals => { item.option = vals.join(', '); item.position = ''; draw(); onChange && onChange(); };
+    function draw(){
+      const s = selected(item);
+      btn.innerHTML = s.length ? s.map(v => '<span class="tpo-chip">' + escapeHtml(v) + '<button type="button" class="tpo-x" data-v="' + escapeAttr(v) + '" title="entfernen" aria-label="' + escapeAttr(v) + ' entfernen">&times;</button></span>').join('') : '<span class="tpo-ph">—</span>';
+      btn.title = s.join(', ');
+    }
     draw();
     wrap.appendChild(btn); cell.appendChild(wrap);
-    btn.addEventListener('click', () => {
-      if(openPop && openPop.__btn === btn){ closePop(); return; }
+    btn.addEventListener('click', e => {
+      const x = e.target.closest && e.target.closest('.tpo-x');
+      if(x){   // einzelne Option entfernen
+        e.stopPropagation();
+        const v = x.getAttribute('data-v').toLowerCase();
+        setVals(selected(item).filter(o => o.toLowerCase() !== v));
+        if(openPop && openPop.__anchor === btn){ const cb = [...openPop.querySelectorAll('.tpo-list input')].find(i => i.value.toLowerCase() === v); if(cb) cb.checked = false; openPop.__order = selected(item); }
+        return;
+      }
+      if(openPop && openPop.__anchor === btn){ closePop(); return; }
       closePop();
-      const pop = document.createElement('div'); pop.className = 'tpo-pop'; pop.__btn = btn;
+      const pop = document.createElement('div'); pop.className = 'tpo-pop'; pop.__anchor = btn;
       const cur = selected(item);
       const vocab = OPTIONS.concat(POSITIONS);
       const list = vocab.concat(cur.filter(v => !vocab.some(x => x.toLowerCase() === v.toLowerCase())))
@@ -124,22 +154,25 @@
       pop.innerHTML = '<input type="search" placeholder="Suchen …"><div class="tpo-list">' + list.map(v =>
         `<label><input type="checkbox" value="${escapeAttr(v)}"${cur.some(x => x.toLowerCase() === v.toLowerCase()) ? ' checked' : ''}>${escapeHtml(v)}</label>`).join('') +
         '</div><div class="tpo-foot"><button type="button" class="ghost" data-c="none">Keine</button><button type="button" data-c="ok">Fertig</button></div>';
-      wrap.appendChild(pop); openPop = pop;
+      document.body.appendChild(pop); openPop = pop;
+      place(pop, btn);
       const q = pop.querySelector('input[type=search]'); q.focus();
       q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); pop.querySelectorAll('.tpo-list label').forEach(l => { l.style.display = l.textContent.toLowerCase().includes(t) ? '' : 'none'; }); });
-      let order = cur.slice();
+      pop.__order = cur.slice();
       pop.querySelector('.tpo-list').addEventListener('change', e => {
         const v = e.target.value;
+        let order = selected(item);
         if(e.target.checked){ if(!order.some(x => x.toLowerCase() === v.toLowerCase())) order.push(v); }
         else order = order.filter(x => x.toLowerCase() !== v.toLowerCase());
-        item.option = order.join(', '); item.position = '';
-        draw(); onChange && onChange();
+        setVals(order);
+        place(pop, btn);
       });
       pop.querySelector('.tpo-foot').addEventListener('click', e => {
         const c = e.target.getAttribute('data-c');
-        if(c === 'none'){ order = []; item.option = ''; item.position = ''; pop.querySelectorAll('.tpo-list input').forEach(i => i.checked = false); draw(); onChange && onChange(); }
+        if(c === 'none'){ pop.querySelectorAll('.tpo-list input').forEach(i => i.checked = false); setVals([]); place(pop, btn); }
         if(c === 'ok') closePop();
       });
     });
+    btn.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); btn.click(); } });
   };
 })();

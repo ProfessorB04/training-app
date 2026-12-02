@@ -2465,6 +2465,7 @@ async function openPublishDialog(){
     return d < 0 ? 1 : Math.min(p.weeks, Math.floor(d / 7) + 1);
   };
   let modeFor = null;
+  let viewG = (teamGroup && !tgt.length && !forUser) ? teamGroup.id : null;   // Gruppen-Filter der Liste (2026-12-02)
   function render(){
     const p = plans.find(x=>x.id===planSel);
     const weeksN = p ? p.weeks : state.weeks;
@@ -2493,11 +2494,14 @@ async function openPublishDialog(){
       ${normT(p.title) !== normT(state.title) ? `<p style="margin:-4px 0 12px;padding:8px 10px;border-radius:8px;background:#fdecea;color:#8a1c12;font-size:13px;">&#9888;&#65039; Der ge&ouml;ffnete Plan hei&szlig;t <b>&bdquo;${escapeHtmlSeries(state.title || 'ohne Titel')}&ldquo;</b> &ndash; damit wird der laufende Plan <b>&bdquo;${escapeHtmlSeries(p.title || 'Ohne Titel')}&ldquo;</b> ge&auml;ndert. F&uuml;r einen eigenen Plan oben &bdquo;Als neuen Plan ver&ouml;ffentlichen&ldquo; w&auml;hlen.</p>` : ''}` : ''}
       <label style="font-size:12px;font-weight:600;color:#898781;">ATHLET:INNEN (mit App-Zugang)</label>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px;">
-        ${groupsUsed.map(g=>`<button type="button" class="small" data-g="${g.id}">${escapeHtmlSeries(g.name)}</button>`).join('')}
-        <button type="button" class="small" id="pubAll">Alle</button><button type="button" class="small" id="pubNone">Keine</button>
+        <span style="font-size:12px;color:#898781;align-self:center;">Anzeigen:</span>
+        <button type="button" class="small${viewG ? '' : ' primary'}" id="pubShowAll">Alle Gruppen</button>
+        ${groupsUsed.map(g=>`<button type="button" class="small${viewG === g.id ? ' primary' : ''}" data-g="${g.id}">${escapeHtmlSeries(g.name)}</button>`).join('')}
+        <span style="flex:1"></span>
+        <button type="button" class="small" id="pubAll">Alle angezeigten anhaken</button><button type="button" class="small" id="pubNone">Keine</button>
       </div>
       <div style="max-height:260px;overflow:auto;border:1px solid #e1e0d9;border-radius:10px;padding:6px 10px;columns:2;column-gap:18px;">
-        ${users.map(u=>{
+        ${users.filter(u => !viewG || userGroups(u.id).includes(viewG)).map(u=>{
           const noPerm = !u.permissions || !u.permissions.meinplan || u.permissions.meinplan === 'none';
           const gl = userGroups(u.id).map(id=>gName[id]).filter(Boolean).join(', ');
           return `<label style="display:flex;align-items:flex-start;gap:6px;font-size:13px;padding:3px 0;break-inside:avoid;cursor:pointer;">
@@ -2514,7 +2518,8 @@ async function openPublishDialog(){
     const q = sel => box.querySelector(sel);
     const upd = () => {
       const n = Object.keys(picked).length;
-      q('#pubCount').textContent = n + ' ausgewählt';
+      const hid = Object.keys(picked).filter(id => viewG && !userGroups(id).includes(viewG)).length;
+      q('#pubCount').textContent = n + ' ausgewählt' + (hid ? ' (davon ' + hid + ' in anderen Gruppen, ausgeblendet)' : '');
       const miss = users.filter(u=>picked[u.id] && (!u.permissions || !u.permissions.meinplan || u.permissions.meinplan==='none')).length;
       // „für alle“ nur möglich, wenn alle Personen des laufenden Plans angehakt sind – sonst immer Variante
       const pp = plans.find(x=>x.id===planSel), others = pp ? othersIn(pp.id) : [];
@@ -2529,12 +2534,9 @@ async function openPublishDialog(){
     };
     q('#pubPlan').addEventListener('change', e => { planSel = e.target.value; render(); });
     box.querySelectorAll('input[name=pubMode]').forEach(r => r.addEventListener('change', () => { mode = r.value; }));
-    box.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => {
-      Object.keys(picked).forEach(k=>delete picked[k]);
-      users.forEach(u => { if(userGroups(u.id).includes(b.dataset.g)) picked[u.id] = true; });
-      render();
-    }));
-    q('#pubAll').addEventListener('click', () => { users.forEach(u=>picked[u.id]=true); render(); });
+    box.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => { viewG = b.dataset.g; render(); }));   // nur diese Gruppe anzeigen
+    q('#pubShowAll').addEventListener('click', () => { viewG = null; render(); });
+    q('#pubAll').addEventListener('click', () => { users.forEach(u => { if(!viewG || userGroups(u.id).includes(viewG)) picked[u.id] = true; }); render(); });
     q('#pubNone').addEventListener('click', () => { Object.keys(picked).forEach(k=>delete picked[k]); render(); });
     box.querySelectorAll('input[data-u]').forEach(cb => cb.addEventListener('change', () => { if(cb.checked) picked[cb.dataset.u]=true; else delete picked[cb.dataset.u]; upd(); }));
     q('#pubCancel').addEventListener('click', close);
@@ -3036,7 +3038,7 @@ if(window.__tpSeedInfo){
 <script src="tp_progression.js?v=20261121c"></script>
 <script src="tp_board.js?v=20261121c"></script>
 <script src="tp_base.js?v=20261125a"></script>
-<script src="tp_katalog.js?v=20261202b"></script>
+<script src="tp_katalog.js?v=20261202c"></script>
 <script>
 /* Trainings-App: Anbindung Athletenverwaltung */
 (function(){
