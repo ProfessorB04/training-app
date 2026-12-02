@@ -224,8 +224,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhicnR6anJoYWx1b2FidmZrYmtiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNDkxMTgsImV4cCI6MjEwNTcyNTExOH0.fSav78jlqCLFBhwObAe5CS3cTlccndJlyDaY640j0nI";
   var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { lock: function(n, t, fn){ return fn(); } } });
   window.appSb = sb;   // für die Anbindung an die Athletenverwaltung
+  window.__mfaPending = function(s){ try { var p = JSON.parse(atob(s.access_token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))); return p.aal !== "aal2" && (s.user.factors || []).some(function(f){ return f.status === "verified"; }); } catch(e){ return false; } };   // 2FA-Konto ohne bestätigten Code
   sb.auth.getSession().then(function(res){
     if(!res.data.session){ window.location.replace("index.html"); return; }
+    if(window.__mfaPending && window.__mfaPending(res.data.session)){ window.location.replace("index.html"); return; }
     sb.from("profiles").select("role,permissions").eq("id", res.data.session.user.id).single().then(function(r){
       if(!r.data){ window.location.replace("index.html"); return; }
       var staff = r.data.role === "admin" || r.data.role === "trainer";

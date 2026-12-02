@@ -3,6 +3,7 @@
 // Merkt sich jede aufgerufene Ansicht (alle globalen render…-Funktionen, die renderShell nutzen) samt Auswahl
 // (Argumente) in einem Verlauf. Der „← Zurück“-Knopf oben und die Zurück-Geste/-Taste des Browsers springen
 // genau eine Ansicht zurück. Ohne Verlauf (z. B. direkt per Link geöffnet) gilt das bisherige feste Ziel.
+// back.sub = true: Unteransicht innerhalb derselben Funktion (z. B. Übungsdetail) → eigener Schritt, Zurück ruft back.go().
 // back.guard() (optional, z. B. „Ungespeicherte Änderungen verwerfen?“) wird vor dem Verlassen gefragt.
 // Wechsel auf eine Tool-Seite (Load-Tool, Trainingsplanung …): Verlauf wird in sessionStorage gesichert und
 // beim Zurückkommen (index.html#zurueck) wiederhergestellt.
@@ -68,10 +69,14 @@
 
   function goTo(idx) {
     if (idx < 0 || idx >= STACK.length) return false;
-    var e = STACK[idx];
+    var top = STACK[STACK.length - 1], oneStep = idx === STACK.length - 2, e = STACK[idx];
     STACK.length = idx + 1;
     restoring = true;
-    try { window[e.name].apply(null, e.args); } finally { restoring = false; }
+    try {
+      if (top && top.sub && oneStep && top.go) top.go();            // Unteransicht → zurück zur Liste ohne Neuladen
+      else if (e.sub) e.go();
+      else window[e.name].apply(null, e.args);
+    } finally { restoring = false; }
     return true;
   }
 
@@ -81,7 +86,14 @@
   var origShell = window.renderShell;
   window.renderShell = function (profile, activeKey, title, contentHtml, back) {
     var r = origShell.apply(this, arguments);
-    if (active) { active.title = title; active.shown = true; }
+    var top = STACK[STACK.length - 1];
+    if (back && back.sub && active && !restoring) {
+      if (top && top.sub) { top.title = title; top.go = back.go; }
+      else { STACK.push({ name: null, sub: true, go: back.go, title: title, args: [], s: '', shown: true }); hpush(); }
+    } else if (top && top.sub && !restoring) {
+      STACK.pop();                                                  // Unteransicht per eigenem Knopf verlassen
+      if (active) { active.title = title; active.shown = true; }
+    } else if (active) { active.title = title; active.shown = true; }
     guard = back && typeof back.guard === 'function' ? back.guard : null;
     var btn = document.getElementById('backBtn');
     if (btn && STACK.length >= 2) {
@@ -108,6 +120,7 @@
   function saveForLeave() {
     var list = [], uid = null;
     STACK.forEach(function (e) {
+      if (e.sub) return;
       e.args.forEach(function (a) { if (isProfile(a)) uid = a.id; });
       var ok = true;
       var args = e.args.map(function (a) {

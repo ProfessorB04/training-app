@@ -57,9 +57,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   window.appSb = sb;   // für Tools, die auf die Athletenverwaltung zugreifen
   // Notfall: nach 8 s nicht unsichtbar bleiben, sondern zur Startseite
   var guard = setTimeout(function(){ window.location.replace("index.html"); }, 8000);
+  window.__mfaPending = function(s){ try { var p = JSON.parse(atob(s.access_token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))); return p.aal !== "aal2" && (s.user.factors || []).some(function(f){ return f.status === "verified"; }); } catch(e){ return false; } };   // 2FA-Konto ohne bestätigten Code
   sb.auth.getSession().then(function(res){
     var s = res.data.session;
     if(!s){ window.location.replace("index.html"); return; }
+    if(window.__mfaPending && window.__mfaPending(s)){ window.location.replace("index.html"); return; }
     sb.from("profiles").select("role,permissions").eq("id", s.user.id).single().then(function(r){
       clearTimeout(guard);
       var staff = r.data && (r.data.role === "admin" || r.data.role === "trainer");

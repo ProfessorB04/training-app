@@ -157,8 +157,10 @@ async function renderAccountPage(profile) {
         <button type="submit">Passwort speichern</button>
         <p class="error" id="accPwErr"></p>
       </form>
-    </div>`;
+    </div>
+    ${window.bmMfaCardHtml || ''}`;
   renderShell(profile, 'konto', 'Mein Konto', content);
+  if (window.bmMfaCardInit) window.bmMfaCardInit();
   const unIn = document.getElementById('accUname');
   unIn.addEventListener('input', () => { unIn.value = unIn.value.toLowerCase().replace(/\s/g, ''); });
   document.getElementById('accUnameForm').onsubmit = async (e) => {
@@ -772,7 +774,7 @@ async function renderTeamPage(profile) {
   const statusCell = (u) => {
     const st = statusById[u.id];
     if (!st) return '<span class="muted">–</span>';
-    const mail = `<div class="status-mail">${isNoMail(st.email) ? '<i>ohne E-Mail</i>' : esc(st.email || '')}</div>`;
+    const mail = `<div class="status-mail">${isNoMail(st.email) ? '<i>ohne E-Mail</i>' : esc(st.email || '')}${st.mfa ? ' <span class="mfa-badge" title="Zwei-Faktor-Anmeldung aktiv">2FA</span>' : ''}</div>`;
     if (!st.last_sign_in_at) return `<span class="status-pill open">Erste Anmeldung ausstehend</span>${mail}`;
     if (st.must_change) return `<span class="status-pill half" title="Mit Einmalpasswort angemeldet, eigenes Passwort noch nicht festgelegt">Eigenes Passwort fehlt</span>${mail}`;
     return `<span class="status-pill ok">Aktiv</span> <span class="status-when">zuletzt ${fmtDT(st.last_sign_in_at)}</span>${mail}`;
@@ -803,7 +805,8 @@ async function renderTeamPage(profile) {
              </select>`;
         const resetCell = u.role === 'admin' ? ''
           : `<button type="button" class="secondary small-btn" data-reset="${u.id}">Einmalpasswort</button>
-             <button type="button" class="danger small-btn" data-delete="${u.id}">L&ouml;schen</button>`;
+             <button type="button" class="danger small-btn" data-delete="${u.id}">L&ouml;schen</button>${statusById[u.id] && statusById[u.id].mfa ? `
+             <button type="button" class="secondary small-btn" data-mfareset="${u.id}" data-name="${esc(u.name)}" title="Handy verloren? Danach Anmeldung nur mit Passwort">2FA zur&uuml;cksetzen</button>` : ''}`;
         const linked = linkedBy[u.id];
         const sdInfo = linked ? [linked.birthdate ? athDate(linked.birthdate) : '', linked.position || '', linked.height_cm ? linked.height_cm + ' cm' : '', linked.weight_kg ? linked.weight_kg + ' kg' : ''].filter(Boolean).join(' &middot; ') : '';
         const linkCell = u.role !== 'athlete' ? '' :
@@ -965,6 +968,9 @@ async function renderTeamPage(profile) {
     };
   });
 
+  appEl.querySelectorAll('[data-mfareset]').forEach(btn => {
+    btn.onclick = async () => { if (await window.bmMfaAdminReset(btn.dataset.mfareset, btn.dataset.name)) renderTeamPage(profile); };
+  });
   appEl.querySelectorAll('[data-reset]').forEach(btn => {
     btn.onclick = async () => {
       const name = btn.closest('tr').firstElementChild.textContent;
@@ -1207,8 +1213,8 @@ async function addToDayEntry(uid, date, rpe, dur, tag, always) {
 // Wichtig: Im Callback selbst keine weiteren Supabase-Aufrufe starten (sonst Deadlock der Auth-Sperre,
 // z. B. beim harten Neuladen mit Token-Erneuerung) – deshalb per setTimeout entkoppeln.
 let CURRENT_USER_ID = null;
-sb.auth.onAuthStateChange((event, session) => {
-  setTimeout(() => {
+// Zwei-Faktor-Anmeldung (mfa.js): Konto mit 2FA und Sitzung noch ohne Code → zuerst Code abfragen
+function routeSession(event, session) {
     if (session && (isRecoveryOrInviteLink() || mustChangePassword(session.user))) {
       renderSetPassword();
     } else if (session) {
@@ -1220,5 +1226,14 @@ sb.auth.onAuthStateChange((event, session) => {
       CURRENT_USER_ID = null;
       renderAuth();
     }
+}
+sb.auth.onAuthStateChange((event, session) => {
+  setTimeout(async () => {
+    if (session && window.bmMfaNeeded && await window.bmMfaNeeded()) {
+      if (CURRENT_USER_ID === session.user.id) CURRENT_USER_ID = null;
+      window.bmMfaChallenge(session.user, () => { if (CURRENT_USER_ID !== session.user.id) routeSession('MFA_DONE', session); });
+      return;
+    }
+    routeSession(event, session);
   }, 0);
 });
