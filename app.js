@@ -91,7 +91,7 @@ const NAV_ITEMS = [
   { key: 'correctives', label: 'Correctives', icon: '&#129496;', show: p => isAthlete(p) && !!p._crHas },   // nur mit aktivem Homework-Programm
   { key: 'loadmanagement', label: 'Load Management', icon: '&#128200;', show: p => isStaff(p) },
   { key: 'srpe', label: 'Session-RPE', icon: '&#128200;', show: p => isAthlete(p) && can(p, 'srpe') },
-  { key: 'wellness', label: 'Wellness-Check', icon: '&#128154;', show: p => isAthlete(p) && can(p, 'wellness') },
+  { key: 'wellness', label: 'Wellness-Check', icon: '&#128154;', show: p => isAthlete(p) && can(p, 'wellness') && p._healthOk !== false },
   { key: 'testungen', label: 'Testungen & Assessments', icon: '&#129514;', show: p => isStaff(p) },
   { key: 'warmup', label: 'Warm-Up', icon: '&#128293;', show: p => !isCoach(p) && can(p, 'warmup') },
   { key: 'scouting', label: 'Scouting', icon: '&#127936;', show: p => isStaff(p) || isCoach(p) || (isAthlete(p) && !!p._scHas) },
@@ -158,8 +158,10 @@ async function renderAccountPage(profile) {
         <p class="error" id="accPwErr"></p>
       </form>
     </div>
+    ${window.bmConsentCardHtml ? window.bmConsentCardHtml(profile) : ''}
     ${window.bmMfaCardHtml || ''}`;
   renderShell(profile, 'konto', 'Mein Konto', content);
+  if (window.bmConsentCardInit) window.bmConsentCardInit(profile);
   if (window.bmMfaCardInit) window.bmMfaCardInit();
   const unIn = document.getElementById('accUname');
   unIn.addEventListener('input', () => { unIn.value = unIn.value.toLowerCase().replace(/\s/g, ''); });
@@ -424,6 +426,7 @@ async function renderDashboard(user) {
   }
 
   if (window.appIdleStart) window.appIdleStart(sb, profile.role);   // Auto-Abmeldung nur Admin/Trainer
+  if (window.bmConsentGate && await window.bmConsentGate(profile, () => renderDashboard(user))) return;   // Einwilligung Gesundheitsdaten (Athlet:innen)
   if (isAthlete(profile) && typeof crHasProgram === 'function') profile._crHas = await crHasProgram(profile);   // Menüpunkt „Correctives“
   if (isAthlete(profile) && typeof scHasShared === 'function') profile._scHas = await scHasShared(profile);     // Menüpunkt „Scouting“ (freigegebene Reports)
   const hashKey = (window.location.hash || '').slice(1);
@@ -768,13 +771,15 @@ async function renderTeamPage(profile) {
   const mgmt = await loadAthleteData().catch(() => null);
   // Anmeldestatus (nur Admin, via Datenbankfunktion admin_user_status)
   const statusRes = await sb.rpc('admin_user_status');
+  const consentBy = window.bmConsentLoadAll ? await window.bmConsentLoadAll().catch(() => null) : null;   // Einwilligung Gesundheitsdaten
   const statusById = {};
   (statusRes.data || []).forEach(x => { statusById[x.id] = x; });
   const fmtDT = (iso) => { const d = new Date(iso); return d.toLocaleDateString('de-DE') + ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); };
   const statusCell = (u) => {
     const st = statusById[u.id];
     if (!st) return '<span class="muted">–</span>';
-    const mail = `<div class="status-mail">${isNoMail(st.email) ? '<i>ohne E-Mail</i>' : esc(st.email || '')}${st.mfa ? ' <span class="mfa-badge" title="Zwei-Faktor-Anmeldung aktiv">2FA</span>' : ''}</div>`;
+    const csB = consentBy && u.role === 'athlete' && window.bmConsentBadge ? ' ' + window.bmConsentBadge(consentBy[u.id]) : '';
+    const mail = `<div class="status-mail">${isNoMail(st.email) ? '<i>ohne E-Mail</i>' : esc(st.email || '')}${st.mfa ? ' <span class="mfa-badge" title="Zwei-Faktor-Anmeldung aktiv">2FA</span>' : ''}${csB}</div>`;
     if (!st.last_sign_in_at) return `<span class="status-pill open">Erste Anmeldung ausstehend</span>${mail}`;
     if (st.must_change) return `<span class="status-pill half" title="Mit Einmalpasswort angemeldet, eigenes Passwort noch nicht festgelegt">Eigenes Passwort fehlt</span>${mail}`;
     return `<span class="status-pill ok">Aktiv</span> <span class="status-when">zuletzt ${fmtDT(st.last_sign_in_at)}</span>${mail}`;
