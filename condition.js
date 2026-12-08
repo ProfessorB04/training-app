@@ -395,7 +395,7 @@ async function renderConditionHub(profile) {
       </div>
     </div>
     <div class="card cd-filter">
-      <label>${L('Athlet:in', 'Athlete')} <select id="cdFAth"><option value="">${L('– alle (eingeklappt) –', '– all (collapsed) –')}</option>${(() => {
+      <label>${L('Athlet:in', 'Athlete')} <select id="cdFAth"><option value="">${L('– bitte w&auml;hlen –', '– please choose –')}</option><option value="__all"${CD_HUB_F.ath === '__all' ? ' selected' : ''}>${L('Alle anzeigen', 'Show all')}</option><option value="__none"${CD_HUB_F.ath === '__none' ? ' selected' : ''}>${L('Nicht ver&ouml;ffentlicht (niemand zugeordnet)', 'Not published (nobody assigned)')}</option>${(() => {
         const ids = new Set(); (aRes.data || []).forEach(a => ids.add(a.user_id)); (plans || []).forEach(pl => (pl.members || []).forEach(u => ids.add(u)));
         return [...ids].filter(id => names[id]).sort((x, y) => names[x].localeCompare(names[y], 'de')).map(id => `<option value="${id}"${CD_HUB_F.ath === id ? ' selected' : ''}>${esc(names[id])}</option>`).join('');
       })()}</select></label>
@@ -404,7 +404,7 @@ async function renderConditionHub(profile) {
     </div>
     ${plans === null ? `<p class="hint">${L('Conditioning-Pl&auml;ne: Datenbank-Erweiterung fehlt noch (supabase_migration_condition_plan.sql).', 'Conditioning plans: database extension missing (supabase_migration_condition_plan.sql).')}</p>` : ''}
     ${planCards ? `<h2 class="cd-ov-h">&#128197; ${L('Pl&auml;ne (Wochen &times; Tage)', 'Plans (weeks &times; days)')}</h2>${planCards}<h2 class="cd-ov-h">${L('Einzelne Einheiten', 'Single sessions')}</h2>` : ''}
-    ${cards || `<div class="card"><p class="muted">${L('Noch keine Conditioning-Einheiten. &bdquo;+ Neue Einheit&ldquo; anklicken.', 'No conditioning sessions yet. Click &ldquo;+ New session&rdquo;.')}</p></div>`}
+    ${cards || (planCards ? '' : `<div class="card"><p class="muted">${L('Noch keine Conditioning-Einheiten. &bdquo;+ Neue Einheit&ldquo; anklicken.', 'No conditioning sessions yet. Click &ldquo;+ New session&rdquo;.')}</p></div>`)}
     ${cdSourcesHtml()}`;
   renderShell(profile, 'trainingsplan', T, content, { label: 'Trainingsplanung', go: () => renderTpHub(profile) });
   cdWireLang(() => renderConditionHub(profile));
@@ -414,11 +414,20 @@ async function renderConditionHub(profile) {
     let shown = 0, total = 0;
     appEl.querySelectorAll('.cd-fold').forEach(d => {
       total++;
-      const ok = (!ath || (d.dataset.users || '').split(',').includes(ath)) && (!q || (d.dataset.t || '').includes(q));
+      const us = (d.dataset.users || '').split(',').filter(Boolean);
+      const okA = ath === '__all' || (ath === '__none' ? !us.length : (ath ? us.includes(ath) : !!q));
+      const ok = okA && (!q || (d.dataset.t || '').includes(q));
       d.hidden = !ok; if (ok) shown++;
-      d.open = !!ath && ok;
+      d.open = ok && ath !== '__all';
     });
-    const c = document.getElementById('cdFCount'); if (c) c.textContent = (ath || q) ? shown + ' / ' + total : total + ' ' + L('Pläne/Einheiten – zum Aufklappen anklicken', 'plans/sessions – click to expand');
+    // Abschnitts-Überschriften nur, wenn darin etwas sichtbar ist
+    appEl.querySelectorAll('h2.cd-ov-h').forEach(h => {
+      let n = h.nextElementSibling, vis = false;
+      while (n && !(n.tagName === 'H2' && n.classList.contains('cd-ov-h'))) { if (n.classList && n.classList.contains('cd-fold') && !n.hidden) vis = true; n = n.nextElementSibling; }
+      h.hidden = !vis;
+    });
+    const c = document.getElementById('cdFCount');
+    if (c) c.textContent = (!ath && !q) ? L('Athlet:in wählen (oder Titel suchen), um Pläne und Einheiten zu sehen – ' + total + ' vorhanden', 'Choose an athlete (or search a title) to see plans and sessions – ' + total + ' in total') : (shown ? shown + ' ' + L('gefunden', 'found') : L('Keine Pläne/Einheiten', 'No plans/sessions'));
   };
   document.getElementById('cdFAth').onchange = e => { CD_HUB_F.ath = e.target.value; applyF(); };
   document.getElementById('cdFQ').oninput = e => { CD_HUB_F.q = e.target.value; applyF(); };
