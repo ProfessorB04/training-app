@@ -785,3 +785,16 @@ td.lm-man sup{ font-size:.65em; margin-left:2px; }
 .ath-suggest li:hover, .ath-suggest li.on{ background:var(--brand-pale); }
 .ath-suggest li.more{ cursor:default; color:var(--ink-soft); font-size:.8rem; }
 @media (max-width:640px){ .ath-nav-search{ max-width:none; margin-left:0; } .ath-nav button{ max-width:42vw; } }
+
+/* Conditioning-Übersicht kompakt (2026-12-08): Pläne/Einheiten einklappbar, Filter nach Athlet:in */
+.cd-filter{ display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; padding:12px 16px; }
+.cd-filter label{ display:flex; gap:8px; align-items:center; font-weight:600; font-size:.9rem; }
+.cd-filter select{ min-width:220px; }
+.cd-filter input[type=search]{ flex:1 1 200px; max-width:320px; }
+.cd-fold{ padding-top:12px; padding-bottom:12px; }
+.cd-fold > summary{ list-style:none; cursor:pointer; margin-bottom:0; }
+.cd-fold > summary::-webkit-details-marker{ display:none; }
+.cd-fold > summary > div:first-child::before{ content:'▸'; display:inline-block; width:1em; color:#8a94a0; transition:transform .15s; }
+.cd-fold[open] > summary > div:first-child::before{ transform:rotate(90deg); }
+.cd-fold[open] > summary{ margin-bottom:10px; }
+.cd-fold + .cd-fold{ margin-top:8px; }

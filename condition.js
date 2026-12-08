@@ -76,7 +76,11 @@ const CD_INT_TYPES = [
   { key: 'allout', de: 'maximal (all-out)', en: 'maximal (all-out)', unit: '' },
 ];
 const CD_INT = Object.fromEntries(CD_INT_TYPES.map(t => [t.key, t]));
-const CD_ZONES = { 1: [50, 60], 2: [60, 70], 3: [70, 80], 4: [80, 90], 5: [90, 100] };
+// HF-Zonen wie im 30-15-IFT-Tool (% HFmax): Z1 REG, Z2 AEROB, Z3 EXT ANE, Z4 INT ANE, Z5 ANAER
+const CD_ZONES = { 1: [64, 71], 2: [72, 78], 3: [79, 84], 4: [85, 91], 5: [92, 100] };
+// Lauftempo-Zonen aus vIFT wie im 30-15-IFT-Tool: vVO2max = vIFT/1,2; vVT2 = 0,85·vVO2max = Zone 4; je Zone darunter −10 %, Zone 5 = +10 %
+function cdSpeedZone(vift, z) { if (!cdNum(vift)) return null; const z4 = vift / 1.2 * 0.85; return { 1: z4 * 0.729, 2: z4 * 0.81, 3: z4 * 0.9, 4: z4, 5: z4 * 1.1 }[z] || null; }
+function cdPace(kmh) { if (!kmh) return ''; const s = Math.round(3600 / kmh); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 // Methoden mit sinnvollen Startwerten (werden beim Auswählen übernommen und sind danach frei änderbar)
 const CD_METHODS = [
   { key: 'dauer', de: 'Dauermethode (GA1, locker)', en: 'Continuous (easy aerobic)', d: { sets: 1, reps: 1, work: [30, 'min'], rest: [0, 's'], setRest: [0, 's'], int: ['hrmax', 65, 75] } },
@@ -184,7 +188,8 @@ function cdBlockSec(b, workSecOverride) {
     return sets * one + (sets - 1) * sr;
   }
   const reps = Math.max(1, cdNum(b.reps) || 1);
-  const w = workSecOverride != null ? workSecOverride : cdSec(b.work.v, b.work.u);
+  const wHi = cdNum(b.work.max) && cdNum(b.work.max) > (cdNum(b.work.v) || 0) ? b.work.max : b.work.v;   // Spanne „25–30 min“: obere Grenze
+  const w = workSecOverride != null ? workSecOverride : cdSec(wHi, b.work.u);
   const r = cdSec(b.rest.v, b.rest.u) || 0;
   if (w == null) return null;
   return sets * reps * w + sets * (reps - 1) * r + (sets - 1) * sr;
@@ -198,7 +203,7 @@ function cdStructText(b) {
     t = (wl ? L('Pyramide ', 'Pyramid ') + wl.map(cdDec).join('-') + ' ' + b.work.u : `${wv.length} × ${cdFmtVal(b.work.v, b.work.u)}`)
       + (rl ? ` / ${rl.map(cdDec).join('-')} ${b.rest.u} ${L('Pause', 'rest')}` : (cdNum(b.rest.v) ? ` / ${cdFmtVal(b.rest.v, b.rest.u)} ${L('Pause', 'rest')}` : ''));
   } else {
-    const w = cdFmtVal(b.work.v, b.work.u), r = cdNum(b.rest.v) ? cdFmtVal(b.rest.v, b.rest.u) : '';
+    const wmax = cdNum(b.work.max), w = (wmax && cdNum(b.work.v) && wmax > cdNum(b.work.v)) ? `${cdDec(cdNum(b.work.v))}–${cdDec(wmax)} ${b.work.u}` : cdFmtVal(b.work.v, b.work.u), r = cdNum(b.rest.v) ? cdFmtVal(b.rest.v, b.rest.u) : '';
     t = (reps > 1 ? `${reps} × ${w}` : w) + (r && reps > 1 ? ` / ${r} ${L('Pause', 'rest')}` : '');
   }
   if (sets > 1) t = L(`${sets} Serien à ${t}`, `${sets} sets of ${t}`) + (cdNum(b.setRest.v) ? ` · ${cdFmtVal(b.setRest.v, b.setRest.u)} ${L('Serienpause', 'between sets')}` : '');
@@ -272,6 +277,11 @@ function cdPersonalText(b, p) {
   } else if ((i.type === 'hrmax' || i.type === 'hrzone') && cdNum(p.hr_max) && loV != null) {
     const pr = i.type === 'hrzone' ? [CD_ZONES[Math.round(loV)] ? CD_ZONES[Math.round(loV)][0] : null, CD_ZONES[Math.round(hi)] ? CD_ZONES[Math.round(hi)][1] : null] : [loV, hi];
     if (pr[0] != null) { out.push(`${HR} ${Math.round(p.hr_max * pr[0] / 100)}–${Math.round(p.hr_max * pr[1] / 100)}`); usedHr = true; }
+  }
+  if (i.type === 'hrzone' && cdNum(p.vift) && loV != null) {   // Lauftempo je Zone aus dem 30-15 IFT
+    const a = cdSpeedZone(p.vift, Math.round(loV)), c = cdSpeedZone(p.vift, Math.round(hi));
+    const two = c && Math.abs(c - a) > 0.05;
+    if (a) out.push(L('Lauftempo ', 'running pace ') + `≈ ${cdDec(a.toFixed(1))}${two ? '–' + cdDec(c.toFixed(1)) : ''} km/h (${two ? cdPace(c) + '–' : ''}${cdPace(a)} min/km)`);
   } else if (i.type === 'hrr' && cdNum(p.hr_max) && cdNum(p.hr_rest) && loV != null) {
     const r = p.hr_max - p.hr_rest;
     out.push(`${HR} ${Math.round(p.hr_rest + r * loV / 100)}–${Math.round(p.hr_rest + r * hi / 100)}`); usedHr = true;
@@ -293,7 +303,7 @@ function cdSourcesHtml() {
   <div class="cd-refs-body">
     <p><b>Speed: 30-15 Intermittent Fitness Test (vIFT)</b> &ndash; intervals are prescribed as % of the final running speed vIFT, giving each athlete a personal speed and distance per rep (e.g. 15/15 at 90&ndash;95&nbsp;% vIFT, 30/30 at 85&ndash;90&nbsp;%). Gold standard for intermittent team sports because changes of direction and recovery ability are included.</p>
     <p><b>Heart rate</b> &ndash; the gold standard is the <b>measured HRmax</b> (chest strap, highest value at the end of a maximal test such as the final 30-15 IFT stage). Without a measurement it is estimated with <b>Tanaka: 208 &minus; 0.7 &times; age</b> (spread approx. &plusmn;&nbsp;10 bpm &ndash; therefore marked &ldquo;estimated&rdquo;). The heart-rate-reserve method (<b>Karvonen</b>) also uses the resting heart rate measured in the morning and is more precise than % HRmax.</p>
-    <p><b>Zones</b> &ndash; 5 zones in % HRmax (Z1 50&ndash;60, Z2 60&ndash;70, Z3 70&ndash;80, Z4 80&ndash;90, Z5 90&ndash;100&nbsp;%); the 3-zone model (Seiler) groups them around the thresholds. Long HIIT according to Helgerud: 4&nbsp;&times;&nbsp;4&nbsp;min at 90&ndash;95&nbsp;% HRmax, 3&nbsp;min active recovery.</p>
+    <p><b>Zones</b> &ndash; 5 zones as in the 30-15 IFT tool, % HRmax (Z1 64&ndash;71, Z2 72&ndash;78, Z3 79&ndash;84, Z4 85&ndash;91, Z5 92&ndash;100&nbsp;%), plus running speed per zone from vIFT; the 3-zone model (Seiler) groups them around the thresholds. Long HIIT according to Helgerud: 4&nbsp;&times;&nbsp;4&nbsp;min at 90&ndash;95&nbsp;% HRmax, 3&nbsp;min active recovery.</p>
     <p><b>Without test data</b> (neither vIFT nor HRmax/age): prescription via perceived exertion (<b>Borg CR10</b>) and the <b>talk test</b> &ndash; e.g. HIIT &asymp; RPE 8&ndash;9, &ldquo;single words only&rdquo;; easy continuous &asymp; RPE 3&ndash;4, &ldquo;can hold a conversation&rdquo;. The load of the whole session is recorded as <b>session RPE</b> (RPE &times; duration) in Load Management.</p>
     <p class="hint">Sources: ${CD_SOURCES_REFS}</p>
   </div></details>`;
@@ -302,7 +312,7 @@ function cdSourcesHtml() {
   <div class="cd-refs-body">
     <p><b>Tempo: 30-15 Intermittent Fitness Test (vIFT)</b> &ndash; Intervalle werden in % der Endgeschwindigkeit vIFT vorgegeben; daraus ergeben sich pers&ouml;nliches Tempo und Strecke je Belastung (z.&nbsp;B. 15/15 bei 90&ndash;95&nbsp;% vIFT, 30/30 bei 85&ndash;90&nbsp;%). Goldstandard f&uuml;r intermittierende Teamsportarten, da Richtungswechsel und Erholungsf&auml;higkeit mit erfasst werden.</p>
     <p><b>Herzfrequenz</b> &ndash; Goldstandard ist die <b>gemessene HFmax</b> (Brustgurt, h&ouml;chster Wert am Ende eines Maximaltests wie der 30-15-IFT-Endstufe). Ohne Messung wird sie nach <b>Tanaka: 208 &minus; 0,7 &times; Alter</b> gesch&auml;tzt (Streuung ca. &plusmn;&nbsp;10 Schl&auml;ge &ndash; daher als &bdquo;gesch&auml;tzt&ldquo; markiert). Die HF-Reserve-Methode (<b>Karvonen</b>) ber&uuml;cksichtigt zus&auml;tzlich den morgens gemessenen Ruhepuls und ist genauer als % HFmax.</p>
-    <p><b>Zonen</b> &ndash; 5 Zonen in % HFmax (Z1 50&ndash;60, Z2 60&ndash;70, Z3 70&ndash;80, Z4 80&ndash;90, Z5 90&ndash;100&nbsp;%); das 3-Zonen-Modell (Seiler) fasst sie um die Schwellen zusammen. HIIT lang nach Helgerud: 4&nbsp;&times;&nbsp;4&nbsp;min bei 90&ndash;95&nbsp;% HFmax, 3&nbsp;min aktive Pause.</p>
+    <p><b>Zonen</b> &ndash; 5 Zonen wie im 30-15-IFT-Tool in % HFmax (Z1 64&ndash;71, Z2 72&ndash;78, Z3 79&ndash;84, Z4 85&ndash;91, Z5 92&ndash;100&nbsp;%), dazu das Lauftempo je Zone aus vIFT; das 3-Zonen-Modell (Seiler) fasst sie um die Schwellen zusammen. HIIT lang nach Helgerud: 4&nbsp;&times;&nbsp;4&nbsp;min bei 90&ndash;95&nbsp;% HFmax, 3&nbsp;min aktive Pause.</p>
     <p><b>Ohne Messwerte</b> (weder vIFT noch HFmax/Alter): Vorgabe &uuml;ber das subjektive Anstrengungsempfinden (<b>Borg CR10</b>) und den <b>Sprechtest</b> &ndash; z.&nbsp;B. HIIT &asymp; RPE 8&ndash;9, &bdquo;nur einzelne Worte&ldquo;; lockere Dauer &asymp; RPE 3&ndash;4, &bdquo;Unterhaltung m&ouml;glich&ldquo;. Die Belastung der ganzen Einheit wird als <b>Session-RPE</b> (RPE &times; Dauer) im Load Management erfasst.</p>
     <p class="hint">Quellen: ${CD_SOURCES_REFS}</p>
   </div></details>`;
@@ -316,6 +326,7 @@ function cdSessionSec(content) {
 // ============================================================
 // Admin/Trainer: Übersicht
 // ============================================================
+const CD_HUB_F = { ath: '', q: '' };   // Filter der Conditioning-Übersicht (bleibt beim Zurückkommen)
 async function renderConditionHub(profile) {
   const T = 'Conditioning';
   renderShell(profile, 'trainingsplan', T, `<p class="muted">${L('Lade', 'Loading')}&hellip;</p>`, { label: 'Trainingsplanung', go: () => renderTpHub(profile) });
@@ -336,30 +347,30 @@ async function renderConditionHub(profile) {
     const as = (aRes.data || []).filter(a => ss.some(s => s.id === a.session_id));
     const done = (lRes.data || []).filter(l => l.completed && ss.some(s => s.id === l.session_id)).length;
     const cw = cdPlanWeekNow(pl);
-    return `<div class="card cd-card cd-plancard">
-      <div class="tpo-head">
+    return `<details class="card cd-card cd-plancard cd-fold" data-users="${(pl.members || []).join(',')}" data-t="${esc((pl.title || '').toLowerCase())}">
+      <summary class="tpo-head">
         <div><div class="tpo-title">&#128197; ${esc(pl.title || L('Conditioning-Plan', 'Conditioning plan'))}</div>
           <div class="muted-inline">${pl.for_name ? L('f&uuml;r ', 'for ') + '<b>' + esc(pl.for_name) + '</b> &middot; ' : ''}${pl.weeks} ${L('Wochen', 'weeks')} &times; ${pl.per_week} ${L('Tage', 'days')}${pl.start_date ? ' &middot; ' + L('ab ', 'from ') + cdDate(pl.start_date) : ''} &middot; ${ss.length}/${pl.weeks * pl.per_week} ${L('geplant', 'planned')}</div></div>
-        <span class="tpo-week">${(pl.members || []).length ? `${L('Woche', 'Week')} ${cw} &middot; ${done} ${L('erledigt', 'done')}` : L('nicht ver&ouml;ffentlicht', 'not published')}</span>
-      </div>
+        <span class="tpo-week">${(pl.members || []).length ? `${(pl.members || []).length} ${L('Pers.', 'ppl')} &middot; ${L('Woche', 'Week')} ${cw} &middot; ${done} ${L('erledigt', 'done')}` : L('nicht ver&ouml;ffentlicht', 'not published')}</span>
+      </summary>
       ${(pl.members || []).length ? `<div class="tpo-people">${pl.members.map(u => `<span class="tpo-chip static">${esc(names[u] || '?')}</span>`).join('')}</div>` : ''}
       <div class="tpo-actions">
         <button type="button" class="small-btn" data-plan="${pl.id}">&#128197; ${L('&Ouml;ffnen', 'Open')}</button>
         <button type="button" class="secondary small-btn" data-pltpl="${pl.id}">&#128203; ${L('Als Vorlage', 'Use as template')}</button>
         <button type="button" class="danger small-btn" data-pldel="${pl.id}">&#128465; ${L('L&ouml;schen', 'Delete')}</button>
-      </div></div>`;
+      </div></details>`;
   }).join('');
   const cards = (sRes.data || []).filter(s => !s.plan_id).map(s => {
     const as = (aRes.data || []).filter(a => a.session_id === s.id);
     const done = (lRes.data || []).filter(l => l.session_id === s.id && l.completed).length;
     const dur = cdSessionSec(s.content || {});
     const past = s.planned_date && s.planned_date < today;
-    return `<div class="card cd-card${past ? ' past' : ''}">
-      <div class="tpo-head">
+    return `<details class="card cd-card cd-fold${past ? ' past' : ''}" data-users="${as.map(a => a.user_id).join(',')}" data-t="${esc((s.title || '').toLowerCase())}">
+      <summary class="tpo-head">
         <div><div class="tpo-title">${esc(s.title || L('Conditioning-Einheit', 'Conditioning session'))}</div>
           <div class="muted-inline">${s.planned_date ? cdDate(s.planned_date, { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }) : L('ohne Datum', 'no date')}${s.content && s.content.forName ? ' &middot; ' + L('f&uuml;r ', 'for ') + '<b>' + esc(s.content.forName) + '</b>' : ''}${s.team ? ' &middot; ' + esc(s.team) : ''} &middot; ${(s.content.blocks || []).length} ${L('Bl&ouml;cke', 'blocks')} &middot; ${dur.sec ? '&asymp; ' + Math.round(dur.sec / 60) + ' min' : ''}${dur.unknown ? ' +' : ''}</div></div>
         <span class="tpo-week">${as.length ? `${done}/${as.length} ${L('erledigt', 'done')}` : L('nicht ver&ouml;ffentlicht', 'not published')}</span>
-      </div>
+      </summary>
       ${as.length ? `<div class="tpo-people">${as.map(a => `<span class="tpo-chip static">${esc(names[a.user_id] || '?')}</span>`).join('')}</div>` : ''}
       <div class="tpo-actions">
         <button type="button" class="small-btn" data-edit="${s.id}">&#9998; ${L('Bearbeiten', 'Edit')}</button>
@@ -367,7 +378,7 @@ async function renderConditionHub(profile) {
         <button type="button" class="secondary small-btn" data-dup="${s.id}">&#128203; ${L('Als Vorlage', 'Use as template')}</button>
         <button type="button" class="danger small-btn" data-del="${s.id}">&#128465; ${L('L&ouml;schen', 'Delete')}</button>
       </div>
-    </div>`;
+    </details>`;
   }).join('');
   const content = `
     ${cdLangBar()}
@@ -383,12 +394,35 @@ async function renderConditionHub(profile) {
         <button type="button" id="cdNew">+ ${L('Neue Einheit', 'New session')}</button>
       </div>
     </div>
+    <div class="card cd-filter">
+      <label>${L('Athlet:in', 'Athlete')} <select id="cdFAth"><option value="">${L('– alle (eingeklappt) –', '– all (collapsed) –')}</option>${(() => {
+        const ids = new Set(); (aRes.data || []).forEach(a => ids.add(a.user_id)); (plans || []).forEach(pl => (pl.members || []).forEach(u => ids.add(u)));
+        return [...ids].filter(id => names[id]).sort((x, y) => names[x].localeCompare(names[y], 'de')).map(id => `<option value="${id}"${CD_HUB_F.ath === id ? ' selected' : ''}>${esc(names[id])}</option>`).join('');
+      })()}</select></label>
+      <input type="search" id="cdFQ" placeholder="${L('Titel suchen …', 'Search title …')}" value="${esc(CD_HUB_F.q)}">
+      <span class="muted-inline" id="cdFCount"></span>
+    </div>
     ${plans === null ? `<p class="hint">${L('Conditioning-Pl&auml;ne: Datenbank-Erweiterung fehlt noch (supabase_migration_condition_plan.sql).', 'Conditioning plans: database extension missing (supabase_migration_condition_plan.sql).')}</p>` : ''}
     ${planCards ? `<h2 class="cd-ov-h">&#128197; ${L('Pl&auml;ne (Wochen &times; Tage)', 'Plans (weeks &times; days)')}</h2>${planCards}<h2 class="cd-ov-h">${L('Einzelne Einheiten', 'Single sessions')}</h2>` : ''}
     ${cards || `<div class="card"><p class="muted">${L('Noch keine Conditioning-Einheiten. &bdquo;+ Neue Einheit&ldquo; anklicken.', 'No conditioning sessions yet. Click &ldquo;+ New session&rdquo;.')}</p></div>`}
     ${cdSourcesHtml()}`;
   renderShell(profile, 'trainingsplan', T, content, { label: 'Trainingsplanung', go: () => renderTpHub(profile) });
   cdWireLang(() => renderConditionHub(profile));
+  // Filter: ohne Auswahl alles eingeklappt; mit Athlet:in nur deren Pläne/Einheiten, aufgeklappt
+  const applyF = () => {
+    const ath = CD_HUB_F.ath, q = CD_HUB_F.q.trim().toLowerCase();
+    let shown = 0, total = 0;
+    appEl.querySelectorAll('.cd-fold').forEach(d => {
+      total++;
+      const ok = (!ath || (d.dataset.users || '').split(',').includes(ath)) && (!q || (d.dataset.t || '').includes(q));
+      d.hidden = !ok; if (ok) shown++;
+      d.open = !!ath && ok;
+    });
+    const c = document.getElementById('cdFCount'); if (c) c.textContent = (ath || q) ? shown + ' / ' + total : total + ' ' + L('Pläne/Einheiten – zum Aufklappen anklicken', 'plans/sessions – click to expand');
+  };
+  document.getElementById('cdFAth').onchange = e => { CD_HUB_F.ath = e.target.value; applyF(); };
+  document.getElementById('cdFQ').oninput = e => { CD_HUB_F.q = e.target.value; applyF(); };
+  applyF();
   document.getElementById('cdNew').onclick = () => renderCdEditor(profile, null);
   document.getElementById('cdNewPlan').onclick = () => { if (plans === null) { alert(L('Bitte zuerst die Datenbank-Erweiterung ausführen (supabase_migration_condition_plan.sql).', 'Please run the database extension first (supabase_migration_condition_plan.sql).')); return; } renderCdPlan(profile, null); };
   appEl.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => renderCdPlan(profile, b.dataset.plan));
@@ -428,11 +462,21 @@ async function renderCdValues(profile) {
   let mgmt;
   try { mgmt = await loadAthleteData(); } catch (e) { renderShell(profile, 'trainingsplan', T(), `<div class="card"><p class="error">${L('Fehler', 'Error')}: ${esc(e.message)}</p></div>`, back); return; }
   let grp = '';
-  // 30-15-IFT-Daten dieses Geräts (Tool „30-15 IFT“, gleicher Browser): je Name letzter vIFT + HFmax/Ruhepuls
+  // 30-15-IFT-Daten: aus der Cloud (Tabelle tool_records, Tool „ift“ – auf allen Geräten gleich), sonst aus diesem Browser.
+  // Je Name letzter vIFT + gemessene HFmax (Brustgurt, Feld maxpuls) / Ruhepuls.
   const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
   const iftIdx = new Map();
+  let iftCloud = null;
   try {
-    const d = JSON.parse(localStorage.getItem('ift3015_data_v1'));
+    const tr = await sb.from('tool_records').select('rid, data, deleted').eq('tool', 'ift');
+    if (!tr.error && (tr.data || []).length) {
+      iftCloud = { athletes: [], sessions: [] };
+      tr.data.forEach(r => { if (r.deleted) return; const k = String(r.rid).split(':')[0]; const rec = r.data && r.data.rec; if (!rec) return;
+        if (k === 'athletes') iftCloud.athletes.push(rec); else if (k === 'sessions') iftCloud.sessions.push(rec); });
+    }
+  } catch (e) {}
+  try {
+    const d = iftCloud && iftCloud.athletes.length ? iftCloud : JSON.parse(localStorage.getItem('ift3015_data_v1'));
     if (d && Array.isArray(d.athletes)) {
       const latest = {};
       (d.sessions || []).slice().sort((x, y) => (x.date || '').localeCompare(y.date || '')).forEach(se => (se.results || []).forEach(r => { if (r.vift) latest[r.athleteId] = { vift: r.vift, date: se.date }; }));
@@ -454,6 +498,21 @@ async function renderCdValues(profile) {
     if (res.error) { toast(L('Fehler: ', 'Error: ') + res.error.message); return false; }
     Object.assign(a, patch); return true;
   };
+  // Leere Felder automatisch aus dem 30-15 IFT füllen (vorhandene Werte werden nicht überschrieben)
+  {
+    let n = 0;
+    for (const a of mgmt.athletes) {
+      const r = iftFor(a); if (!r) continue;
+      const patch = {};
+      if (r.vift && !cdNum(a.vift_kmh)) { patch.vift_kmh = r.vift; patch.vift_date = r.date || null; }
+      if (r.hr_max && !cdNum(a.hr_max)) patch.hr_max = r.hr_max;
+      if (r.hr_rest && !cdNum(a.hr_rest)) patch.hr_rest = r.hr_rest;
+      if (!Object.keys(patch).length) continue;
+      const res = await sb.from('athletes').update(patch).eq('id', a.id);
+      if (!res.error) { Object.assign(a, patch); n++; }
+    }
+    if (n) toast(L(n + ' Athlet:innen: fehlende Werte aus dem 30-15 IFT ergänzt', n + ' athletes: missing values filled from 30-15 IFT'));
+  }
   const draw = () => {
     const list = mgmt.athletes.filter(a => !grp || a.groupIds.includes(grp))
       .sort((x, y) => x.last_name.localeCompare(y.last_name, 'de') || x.first_name.localeCompare(y.first_name, 'de'));
@@ -464,10 +523,10 @@ async function renderCdValues(profile) {
         <div class="ath-toolbar">
           <select id="cdvGrp" style="width:auto;"><option value="">${L('Alle Gruppen', 'All groups')}</option>${mgmt.groups.map(g => `<option value="${g.id}" ${g.id === grp ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
           <span class="spacer"></span>
-          <button type="button" class="secondary" id="cdvIft" ${iftIdx.size ? '' : `disabled title="${L('Auf diesem Ger&auml;t sind keine 30-15-IFT-Daten gespeichert', 'No 30-15 IFT data stored on this device')}"`}>&#8595; ${L('Alle aus 30-15 IFT &uuml;bernehmen', 'Import all from 30-15 IFT')}</button>
+          <button type="button" class="secondary" id="cdvIft" ${iftIdx.size ? '' : `disabled title="${L('Keine 30-15-IFT-Daten gefunden', 'No 30-15 IFT data stored on this device')}"`}>&#8595; ${L('Alle aus 30-15 IFT &uuml;bernehmen', 'Import all from 30-15 IFT')}</button>
         </div>
-        <p class="hint">${L('Je Athlet:in <b>&bdquo;&#8595; 30-15&ldquo;</b> (letzter Test aus dem 30-15-IFT-Tool dieses Ger&auml;ts) oder Werte <b>manuell eintragen</b>. Ohne HFmax wird sie aus dem Alter gesch&auml;tzt (Tanaka) &ndash; grau als Vorschlag angezeigt. vIFT = Endgeschwindigkeit im 30-15 Intermittent Fitness Test (km/h). HFmax und Ruhepuls f&uuml;r Pulsbereiche (% HFmax, Zonen, Karvonen). Werte werden beim Ver&ouml;ffentlichen einer Einheit f&uuml;r die pers&ouml;nlichen Vorgaben verwendet. &Auml;nderungen speichern automatisch.',
-          'Per athlete <b>&ldquo;&#8595; 30-15&rdquo;</b> (latest test from the 30-15 IFT tool on this device) or <b>enter values manually</b>. Without HRmax it is estimated from age (Tanaka) &ndash; shown in grey as a suggestion. vIFT = final speed in the 30-15 Intermittent Fitness Test (km/h). HRmax and resting HR for heart-rate ranges (% HRmax, zones, Karvonen). Values are used for personal targets when a session is published. Changes save automatically.')}</p>
+        <p class="hint">${L('Je Athlet:in <b>&bdquo;&#8595; 30-15&ldquo;</b> (letzter Test aus dem 30-15-IFT-Tool, HFmax = Brustgurt-Messung; leere Felder werden beim &Ouml;ffnen automatisch gef&uuml;llt) oder Werte <b>manuell eintragen</b>. Ohne HFmax wird sie aus dem Alter gesch&auml;tzt (Tanaka) &ndash; grau als Vorschlag angezeigt. vIFT = Endgeschwindigkeit im 30-15 Intermittent Fitness Test (km/h). HFmax und Ruhepuls f&uuml;r Pulsbereiche (% HFmax, Zonen, Karvonen). Werte werden beim Ver&ouml;ffentlichen einer Einheit f&uuml;r die pers&ouml;nlichen Vorgaben verwendet. &Auml;nderungen speichern automatisch.',
+          'Per athlete <b>&ldquo;&#8595; 30-15&rdquo;</b> (latest test from the 30-15 IFT tool, HRmax = chest-strap measurement; empty fields are filled automatically on opening) or <b>enter values manually</b>. Without HRmax it is estimated from age (Tanaka) &ndash; shown in grey as a suggestion. vIFT = final speed in the 30-15 Intermittent Fitness Test (km/h). HRmax and resting HR for heart-rate ranges (% HRmax, zones, Karvonen). Values are used for personal targets when a session is published. Changes save automatically.')}</p>
         <div class="tablewrap"><table class="user-table cd-vals">
           <thead><tr><th>Name</th><th>${L('Alter', 'Age')}</th><th>vIFT (km/h)</th><th>${L('Test vom', 'Test date')}</th><th>${L('HFmax', 'HRmax')}</th><th>${L('Ruhepuls', 'Resting HR')}</th><th>30-15 IFT</th><th>App</th></tr></thead>
           <tbody>${list.map(a => `<tr data-id="${a.id}">
@@ -585,7 +644,7 @@ async function renderCdEditor(profile, session, ctx) {
         <label class="c6">${L('Intensit&auml;t', 'Intensity')}<span class="cd-pair"><select data-k="int.type">${CD_INT_TYPES.map(t => `<option value="${t.key}" ${t.key === b.int.type ? 'selected' : ''}>${L(t.de, t.en)}</option>`).join('')}</select>${intInputs(b)}</span></label>
         <label class="c1">${L('Serien', 'Sets')}<input type="text" inputmode="numeric" data-k="sets" value="${esc(b.sets ?? '')}"></label>
         <label class="c1">${L('Wdh', 'Reps')}<input type="text" inputmode="numeric" data-k="reps" value="${esc(cdList(b.work.v) ? cdList(b.work.v).length : (b.reps ?? ''))}" ${cdList(b.work.v) ? `readonly class="cd-auto" title="${L('aus der Pyramide', 'from the pyramid')}"` : ''}></label>
-        <label class="c2">${L('Belastung', 'Work')}<span class="cd-pair"><input type="text" data-k="work.v" value="${esc(b.work.v ?? '')}" title="${L('Pyramide / Einzelzeiten: Werte mit Bindestrich, z. B. 45-60-75-90-75-60-45', 'Pyramid / individual times: values with hyphens, e.g. 45-60-75-90-75-60-45')}">${unitSel('work.u', b.work.u, ['s', 'min', 'm'])}</span></label>
+        <label class="c2">${L('Belastung', 'Work')}<span class="cd-pair"><input type="text" data-k="work.v" value="${esc(b.work.v ?? '')}" title="${L('Pyramide / Einzelzeiten: Werte mit Bindestrich, z. B. 45-60-75-90-75-60-45', 'Pyramid / individual times: values with hyphens, e.g. 45-60-75-90-75-60-45')}">${cdList(b.work.v) ? '' : `<input type="text" inputmode="decimal" data-k="work.max" value="${esc(b.work.max ?? '')}" placeholder="${L('bis', 'to')}" title="${L('optional: Spanne, z. B. 25 bis 30 min', 'optional: range, e.g. 25 to 30 min')}" style="max-width:4.2em;">`}${unitSel('work.u', b.work.u, ['s', 'min', 'm'])}</span></label>
         <label class="c2">${L('Pause', 'Rest')}<span class="cd-pair"><input type="text" data-k="rest.v" value="${esc(b.rest.v ?? '')}" title="${L('Mehrere Pausen der Reihe nach, z. B. 90-120-90', 'Several rests in order, e.g. 90-120-90')}">${unitSel('rest.u', b.rest.u, ['s', 'min'])}</span></label>
         <label class="c2">${L('Serienpause', 'Set rest')}<span class="cd-pair"><input type="text" inputmode="decimal" data-k="setRest.v" value="${esc(b.setRest.v ?? '')}">${unitSel('setRest.u', b.setRest.u, ['s', 'min'])}</span></label>
         <label class="c4">${L('HF-Kontrolle (% HFmax)', 'HR check (% HRmax)')}<span class="cd-pair"><input type="text" inputmode="numeric" data-k="hr.min" value="${esc(b.hr.min ?? '')}" placeholder="${L('von', 'from')}"> – <input type="text" inputmode="numeric" data-k="hr.max" value="${esc(b.hr.max ?? '')}" placeholder="${L('bis', 'to')}"></span></label>
@@ -1093,8 +1152,9 @@ function renderMyCondition(profile, x) {
     host.innerHTML = `<div class="modal-scrim"><div class="modal">
       <h2>${L('Einheit abschlie&szlig;en', 'Finish session')}</h2>
       ${needRpe ? `<p class="hint" style="margin-top:0;">${L('Wie anstrengend war die Einheit insgesamt? (1 = sehr leicht &hellip; 10 = maximal)', 'How hard was the session overall? (1 = very easy &hellip; 10 = maximal)')}</p>
-      <div class="mp-rpe">${Array.from({ length: 10 }, (_, k) => `<button type="button" class="secondary" data-rpe="${k + 1}">${k + 1}</button>`).join('')}</div>
-      <label class="wq-date" style="margin-top:12px;">${L('Dauer (Minuten)', 'Duration (minutes)')}<input type="number" inputmode="numeric" id="cdDur" min="1" max="300" value="${x.log && x.log.duration_min ? x.log.duration_min : ''}" placeholder="${mins}"></label>` : `<p>${L('Einheit als erledigt speichern?', 'Save session as done?')}</p>`}
+      <div class="mp-rpe">${Array.from({ length: 10 }, (_, k) => `<button type="button" class="secondary" data-rpe="${k + 1}">${k + 1}</button>`).join('')}</div>` : ''}
+      <label class="wq-date" style="margin-top:12px;">${L('Dauer (Minuten)', 'Duration (minutes)')}<input type="number" inputmode="numeric" id="cdDur" min="1" max="300" value="${x.log && x.log.duration_min ? x.log.duration_min : ''}" placeholder="${mins}"></label>
+      <p class="hint" style="margin:6px 0 0;">${L('&Oslash; Puls bitte je Block in der Einheit eintragen (Uhr/Brustgurt).', 'Please enter avg HR per block in the session (watch/chest strap).')}</p>
       <div class="modal-actions"><span class="spacer"></span><button type="button" class="secondary" id="cdfX">${L('Zur&uuml;ck', 'Back')}</button><button type="button" id="cdfGo" ${needRpe && !(x.log && x.log.srpe) ? 'disabled' : ''}>${L('Speichern', 'Save')}</button></div>
     </div></div>`;
     document.body.appendChild(host);
@@ -1105,8 +1165,8 @@ function renderMyCondition(profile, x) {
     host.querySelector('#cdfX').onclick = () => host.remove();
     host.querySelector('#cdfGo').onclick = async () => {
       clearTimeout(timer);
-      const dur = needRpe ? (parseInt(host.querySelector('#cdDur').value, 10) || mins) : null;
-      await persist(true, needRpe ? { srpe: rpe, duration_min: dur } : {});
+      const dur = parseInt(host.querySelector('#cdDur').value, 10) || mins;   // Dauer immer (auch ohne Session-RPE-Recht)
+      await persist(true, needRpe ? { srpe: rpe, duration_min: dur } : { duration_min: dur });
       if (needRpe) {
         // wie „Mein Trainingsplan“: sRPE ins Load Management als eigene Session (mehrere pro Tag)
         const date = new Date().toISOString().slice(0, 10), tag = 'Conditioning: ' + (s.title || '');
@@ -1442,7 +1502,7 @@ function cdProgress(content, key) {
     if (key === 'rep' && n(b.reps) && !cdList(b.work.v)) b.reps = n(b.reps) + 1;
     if (key === 'set' && n(b.sets)) b.sets = n(b.sets) + 1;
     if (key === 'work' && cdList(b.work.v)) b.work.v = cdList(b.work.v).map(x => cdDec(Math.round(x * 1.1 * 10) / 10)).join('-');
-    else if (key === 'work' && n(b.work.v)) b.work.v = Math.round(n(b.work.v) * 1.1 * 10) / 10;
+    else if (key === 'work' && n(b.work.v)) { b.work.v = Math.round(n(b.work.v) * 1.1 * 10) / 10; if (n(b.work.max)) b.work.max = Math.round(n(b.work.max) * 1.1 * 10) / 10; }
     if (key === 'deload' && cdList(b.work.v)) return;   // Pyramide: Anzahl ergibt sich aus der Liste
     if (key === 'int' && ['vift', 'hrmax', 'hrr', 'watt', 'speed'].includes(b.int.type)) {
       ['min', 'max'].forEach(k => { if (n(b.int[k])) b.int[k] = Math.round(n(b.int[k]) * 1.025 * 10) / 10; });
