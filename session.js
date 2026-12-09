@@ -465,48 +465,66 @@ async function spExportDocx(S) {
   const tot = spTotalSec(S), tgt = spNum(S.target);
   const meta = [S.date ? new Date(S.date + 'T00:00:00').toLocaleDateString('de-DE') : '', S.start ? S.start + '–' + spClock(S.start, tot) + ' Uhr' : '', S.group, S.focus, 'geplant ≈ ' + Math.round(tot / 60) + ' min' + (tgt ? ' (Ziel ' + tgt + ' min)' : '')].filter(Boolean).join('  ·  ');
   const logoRun = logo ? `<w:r><w:drawing><wp:inline distT='0' distB='0' distL='0' distR='0'><wp:extent cx='${LY.logoW}' cy='${LY.logoH}'/><wp:docPr id='1' name='Logo'/><a:graphic><a:graphicData uri='http://schemas.openxmlformats.org/drawingml/2006/picture'><pic:pic><pic:nvPicPr><pic:cNvPr id='1' name='logo.png'/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed='rIdLogo'/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='${LY.logoW}' cy='${LY.logoH}'/></a:xfrm><a:prstGeom prst='rect'><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>` : '';
-  // Kopf: Logo | Titel + Eckdaten
-  let body = SPX.tbl([2600, W - 2600], [SPX.tr([
-    { w: 2600, va: 'center', paras: [[]] },
-    { w: W - 2600, va: 'center', paras: [[{ t: S.title || 'Session', b: true, sz: 44, color: NAVY }], [{ t: meta, sz: 21, color: '444444' }]] }
-  ])], 'none').replace("<w:p><w:pPr><w:spacing w:before='0' w:after='0'/></w:pPr></w:p>", `<w:p><w:pPr><w:spacing w:before='0' w:after='0'/></w:pPr>${logoRun}</w:p>`);
-  body += SPX.p([], { after: 160 });
-  // Zeitplan auf einen Blick
-  {
-    const g = [700, 6072, 1600, 2400], rows = [SPX.tr(['#', 'Phase', 'Dauer', S.start ? 'Uhrzeit' : ''].map((t, i) => ({ w: g[i], fill: BLUE, paras: [[{ t, b: true, sz: 20, color: LY.barText }]] })), true)];
-    let o = 0;
-    S.phases.forEach((p, pi) => { const sec = spPhaseSec(p);
-      rows.push(SPX.tr([{ w: g[0], align: 'center', paras: [[{ t: String(pi + 1), b: true, sz: 21 }]] }, { w: g[1], paras: [[{ t: p.name || 'Phase', b: true, sz: 21 }].concat(p.items.length ? [{ t: '   (' + p.items.length + ' Übung' + (p.items.length === 1 ? '' : 'en') + ')', sz: 18, color: '666666' }] : [])] },
-        { w: g[2], paras: [[{ t: '≈ ' + Math.round(sec / 60) + ' min', sz: 21 }]] }, { w: g[3], paras: [[{ t: S.start ? spClock(S.start, o) + '–' + spClock(S.start, o + sec) : '', sz: 21 }]] }]));
-      o += sec; });
-    rows.push(SPX.tr([{ w: g[0], fill: PALE, paras: [[]] }, { w: g[1], fill: PALE, paras: [[{ t: 'Gesamt', b: true, sz: 21, color: NAVY }]] }, { w: g[2], fill: PALE, paras: [[{ t: '≈ ' + Math.round(tot / 60) + ' min', b: true, sz: 21, color: NAVY }]] }, { w: g[3], fill: PALE, paras: [[{ t: S.start ? S.start + '–' + spClock(S.start, tot) : (tgt ? 'Ziel ' + tgt + ' min' : ''), b: true, sz: 21, color: NAVY }]] }]));
-    body += SPX.tbl(g, rows, LY.line) + SPX.p([], { after: 260 });
-  }
-  // Phasen: Spalten nur, wenn befüllt (Pause, Material) – Erklärung bekommt den Rest
-  let off = 0;
-  S.phases.forEach((p, pi) => {
-    const sec = spPhaseSec(p);
-    const head = `${pi + 1}.  ${p.name || 'Phase'}`, when = `≈ ${Math.round(sec / 60)} min${S.start ? '   ·   ' + spClock(S.start, off) + '–' + spClock(S.start, off + sec) : ''}`;
-    off += sec;
-    const hasRest = p.items.some(it => spRest(it)), hasMat = p.items.some(it => String(it.material || '').trim());
-    const cols = [{ k: 'name', t: 'Übung', w: 2900 }, { k: 'dose', t: 'Dosierung / Intensität', w: 2300 }].concat(hasRest ? [{ k: 'rest', t: 'Pause', w: 1000 }] : [], [{ k: 'expl', t: 'Erklärung / Coaching', w: 0 }], hasMat ? [{ k: 'mat', t: 'Material', w: 1400 }] : []);
-    const fixed = cols.reduce((a, c) => a + c.w, 0); cols.find(c => c.k === 'expl').w = W - fixed;
-    const g = cols.map(c => c.w);
-    const rows = [SPX.tr([{ w: W, span: cols.length, fill: BLUE, paras: [[{ t: head, b: true, sz: 28, color: LY.barText }, { t: '      ' + when, sz: 22, color: LY.barText }]].concat(p.note ? [[{ t: p.note, i: true, sz: 20, color: LY.barText }]] : []) }])];
-    rows.push(SPX.tr(cols.map(c => ({ w: c.w, fill: PALE, paras: [[{ t: c.t, b: true, sz: 18, color: LY.headText }]] })), true));
-    p.items.forEach((it, ii) => rows.push(SPX.tr(cols.map(c => {
-      if (c.k === 'name') return { w: c.w, paras: [[{ t: (pi + 1) + '.' + (ii + 1) + '  ', sz: 18, color: '777777' }, { t: it.name || '', b: true, sz: 22 }]].concat(it.opt ? [[{ t: 'optional', i: true, sz: 17, color: '888888' }]] : []) };
-      if (c.k === 'dose') return { w: c.w, paras: [[{ t: spDose(it), sz: 21 }]] };
-      if (c.k === 'rest') return { w: c.w, paras: [[{ t: spRest(it), sz: 21 }]] };
-      if (c.k === 'mat') return { w: c.w, paras: [[{ t: it.material || '', sz: 19 }]] };
-      return { w: c.w, paras: [[{ t: it.expl || '', sz: 20, color: '222222' }]] };
-    }))));
-    body += SPX.tbl(g, rows, LY.line) + SPX.p([], { after: 280 });
-  });
-  const mats = [...new Set(S.phases.flatMap(p => p.items.map(it => it.material)).flatMap(m => String(m || '').split(/[,;]/)).map(x => x.trim()).filter(Boolean))];
-  const box = (label, text) => SPX.tbl([W], [SPX.tr([{ w: W, fill: PALE, paras: [[{ t: label, b: true, sz: 22, color: NAVY }], [{ t: text, sz: 21 }]] }])], LY.line) + SPX.p([], { after: 160 });
-  if (mats.length) body += box('Material', mats.join('  ·  '));
-  if (S.notes) body += box('Notizen', S.notes);
+  // Inhalt mit Maßstab k aufbauen und Höhe schätzen; k so wählen, dass alles auf eine A4-Seite passt (keine Nummerierungen)
+  const build = (k) => {
+    const Z = n => Math.max(10, Math.round(n * k));                        // Schriftgröße in halben Punkten
+    const PAD = Math.max(12, Math.round(90 * k)), SIDE = Math.max(40, Math.round(110 * k));
+    const lineTw = sz => Math.round(sz / 2 * 20 * 1.22) + 8;                     // Zeilenhöhe (twips)
+    const linesOf = (t, wTw, sz) => String(t || '').split('\n').reduce((a, l) => a + Math.max(1, Math.ceil(l.length * (sz / 2) * 11.5 / Math.max(200, wTw - 2 * SIDE))), 0);
+    let H = 0;
+    const rowH = cells => 2 * PAD + Math.max(...cells.map(c => (c.paras || []).reduce((a, runs) => a + (runs.length ? Math.max(...runs.map(r => linesOf(r.t, c.w, r.sz || 18) * lineTw(r.sz || 18))) : lineTw(18)), 0)));
+    const tbl = (grid, rows, border) => SPX.tbl(grid, rows.map(r => SPX.tr(r.cells, r.head)), border).replace(/<w:tblCellMar>.*?<\/w:tblCellMar>/, `<w:tblCellMar><w:top w:w='${PAD}' w:type='dxa'/><w:left w:w='${SIDE}' w:type='dxa'/><w:bottom w:w='${PAD}' w:type='dxa'/><w:right w:w='${SIDE}' w:type='dxa'/></w:tblCellMar>`);
+    const add = (rows) => { rows.forEach(r => { H += rowH(r.cells); }); };
+    const gap = tw => { H += tw; return SPX.p([], { after: tw }); };
+    // Kopf: Logo | Titel + Eckdaten
+    const logoH = Math.round(LY.logoH / 635 * Math.min(1, 0.6 + 0.4 * k)), logoW = Math.round(LY.logoW / 635 * Math.min(1, 0.6 + 0.4 * k));
+    const headCells = [{ w: 2600, va: 'center', paras: [[]] }, { w: W - 2600, va: 'center', paras: [[{ t: S.title || 'Session', b: true, sz: Z(44), color: NAVY }], [{ t: meta, sz: Z(21), color: '444444' }]] }];
+    let body = SPX.tbl([2600, W - 2600], [SPX.tr(headCells)], 'none').replace("<w:p><w:pPr><w:spacing w:before='0' w:after='0'/></w:pPr></w:p>", `<w:p><w:pPr><w:spacing w:before='0' w:after='0'/></w:pPr>${logoRun.replace(/cx='\d+' cy='\d+'/g, `cx='${logoW * 635}' cy='${logoH * 635}'`)}</w:p>`);
+    H += Math.max(logoH, rowH(headCells));
+    body += gap(Math.round(160 * k));
+    // Zeitplan
+    {
+      const g = [6772, 1600, 2400], rows = [{ head: true, cells: ['Phase', 'Dauer', S.start ? 'Uhrzeit' : ''].map((t, i) => ({ w: g[i], fill: BLUE, paras: [[{ t, b: true, sz: Z(20), color: LY.barText }]] })) }];
+      let o = 0;
+      S.phases.forEach(p => { const sec = spPhaseSec(p);
+        rows.push({ cells: [{ w: g[0], paras: [[{ t: p.name || 'Phase', b: true, sz: Z(21) }].concat(p.items.length ? [{ t: '   (' + p.items.length + ' Übung' + (p.items.length === 1 ? '' : 'en') + ')', sz: Z(18), color: '666666' }] : [])] },
+          { w: g[1], paras: [[{ t: '≈ ' + Math.round(sec / 60) + ' min', sz: Z(21) }]] }, { w: g[2], paras: [[{ t: S.start ? spClock(S.start, o) + '–' + spClock(S.start, o + sec) : '', sz: Z(21) }]] }] });
+        o += sec; });
+      rows.push({ cells: [{ w: g[0], fill: PALE, paras: [[{ t: 'Gesamt', b: true, sz: Z(21), color: NAVY }]] }, { w: g[1], fill: PALE, paras: [[{ t: '≈ ' + Math.round(tot / 60) + ' min', b: true, sz: Z(21), color: NAVY }]] }, { w: g[2], fill: PALE, paras: [[{ t: S.start ? S.start + '–' + spClock(S.start, tot) : (tgt ? 'Ziel ' + tgt + ' min' : ''), b: true, sz: Z(21), color: NAVY }]] }] });
+      add(rows); body += tbl(g, rows, LY.line) + gap(Math.round(240 * k));
+    }
+    // Phasen
+    let off = 0;
+    S.phases.forEach(p => {
+      const sec = spPhaseSec(p);
+      const when = `≈ ${Math.round(sec / 60)} min${S.start ? '   ·   ' + spClock(S.start, off) + '–' + spClock(S.start, off + sec) : ''}`;
+      off += sec;
+      const hasRest = p.items.some(it => spRest(it)), hasMat = p.items.some(it => String(it.material || '').trim());
+      const cols = [{ k: 'name', t: 'Übung', w: 2900 }, { k: 'dose', t: 'Dosierung / Intensität', w: 2300 }].concat(hasRest ? [{ k: 'rest', t: 'Pause', w: 1000 }] : [], [{ k: 'expl', t: 'Erklärung / Coaching', w: 0 }], hasMat ? [{ k: 'mat', t: 'Material', w: 1400 }] : []);
+      cols.find(c => c.k === 'expl').w = W - cols.reduce((a, c) => a + c.w, 0);
+      const rows = [{ cells: [{ w: W, span: cols.length, fill: BLUE, paras: [[{ t: p.name || 'Phase', b: true, sz: Z(28), color: LY.barText }, { t: '      ' + when, sz: Z(22), color: LY.barText }]].concat(p.note ? [[{ t: p.note, i: true, sz: Z(20), color: LY.barText }]] : []) }] }];
+      rows.push({ head: true, cells: cols.map(c => ({ w: c.w, fill: PALE, paras: [[{ t: c.t, b: true, sz: Z(18), color: LY.headText }]] })) });
+      p.items.forEach(it => rows.push({ cells: cols.map(c => {
+        if (c.k === 'name') return { w: c.w, paras: [[{ t: it.name || '', b: true, sz: Z(22) }]].concat(it.opt ? [[{ t: 'optional', i: true, sz: Z(17), color: '888888' }]] : []) };
+        if (c.k === 'dose') return { w: c.w, paras: [[{ t: spDose(it), sz: Z(21) }]] };
+        if (c.k === 'rest') return { w: c.w, paras: [[{ t: spRest(it), sz: Z(21) }]] };
+        if (c.k === 'mat') return { w: c.w, paras: [[{ t: it.material || '', sz: Z(19) }]] };
+        return { w: c.w, paras: [[{ t: it.expl || '', sz: Z(20), color: '222222' }]] };
+      }) }));
+      add(rows); body += tbl(cols.map(c => c.w), rows, LY.line) + gap(Math.round(240 * k));
+    });
+    const mats = [...new Set(S.phases.flatMap(p => p.items.map(it => it.material)).flatMap(m => String(m || '').split(/[,;]/)).map(x => x.trim()).filter(Boolean))];
+    const box = (label, text) => { const rows = [{ cells: [{ w: W, fill: PALE, paras: [[{ t: label, b: true, sz: Z(22), color: NAVY }], [{ t: text, sz: Z(21) }]] }] }]; add(rows); return tbl([W], rows, LY.line) + gap(Math.round(140 * k)); };
+    if (mats.length) body += box('Material', mats.join('  ·  '));
+    if (S.notes) body += box('Notizen', S.notes);
+    return { body, H };
+  };
+  const PAGE = 16838 - 2 * 567 - 300;   // nutzbare Höhe A4 (twips) mit kleiner Reserve
+  const CAL = 1.02;   // Word braucht je Tabellenzeile mehr Platz als die reine Textschätzung (an Word-Ausgaben kalibriert)
+  let res = build(1), kk = 1;
+  for (let k = 0.95; res.H * CAL > PAGE && k >= 0.35; k -= 0.05) { res = build(k); kk = k; }
+  window.__spFit = { k: kk, H: Math.round(res.H * CAL), PAGE };
+  let body = res.body;
   const ns = "xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships' xmlns:wp='http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing' xmlns:a='http://schemas.openxmlformats.org/drawingml/2006/main' xmlns:pic='http://schemas.openxmlformats.org/drawingml/2006/picture'";
   const doc = `<?xml version='1.0' encoding='UTF-8' standalone='yes'?><w:document ${ns}><w:body>${body}<w:sectPr><w:pgSz w:w='11906' w:h='16838'/><w:pgMar w:top='567' w:right='567' w:bottom='567' w:left='567' w:header='0' w:footer='0' w:gutter='0'/></w:sectPr></w:body></w:document>`;
   const styles = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?><w:styles xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii='Calibri' w:hAnsi='Calibri' w:cs='Calibri'/><w:sz w:val='18'/><w:lang w:val='de-DE'/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after='0' w:line='240' w:lineRule='auto'/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>";
@@ -531,7 +549,7 @@ function spExportPdf(S) {
   let off = 0;
   const phases = S.phases.map((p, pi) => {
     const sec = spPhaseSec(p), clock = S.start ? ' · ' + spClock(S.start, off) + '–' + spClock(S.start, off + sec) : ''; off += sec;
-    return `<section><h2><span>${pi + 1}. ${esc(p.name || 'Phase')}</span><span class="t">≈ ${Math.round(sec / 60)} min${clock}</span></h2>${p.note ? `<p class="pn">${esc(p.note)}</p>` : ''}
+    return `<section><h2><span>${esc(p.name || 'Phase')}</span><span class="t">≈ ${Math.round(sec / 60)} min${clock}</span></h2>${p.note ? `<p class="pn">${esc(p.note)}</p>` : ''}
       <table><thead><tr><th style="width:24%">Übung</th><th style="width:19%">Dosierung / Intensität</th><th style="width:8%">Pause</th><th>Erklärung / Coaching</th><th style="width:10%">Material</th></tr></thead><tbody>
       ${p.items.map(it => `<tr><td><b>${esc(it.name)}</b>${it.opt ? ' <i>(optional)</i>' : ''}</td><td>${esc(spDose(it))}</td><td>${esc(spRest(it))}</td><td class="ex">${esc(it.expl || '')}</td><td>${esc(it.material || '')}</td></tr>`).join('')}
       </tbody></table></section>`;
@@ -549,8 +567,13 @@ function spExportPdf(S) {
     .pn{ margin:0; padding:3px 8px; background:${c(LY.head)}; font-style:italic; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     table{ width:100%; border-collapse:collapse; } th{ background:${c(LY.head)}; color:${c(LY.headText)}; text-align:left; font-size:10px; -webkit-print-color-adjust:exact; print-color-adjust:exact; } th,td{ border:1px solid ${c(LY.line)}; padding:4px 6px; vertical-align:top; } td.ex{ white-space:pre-line; color:#333; } tr{ page-break-inside:avoid; }
     i{ color:#888; } .foot{ margin-top:6px; }
-  </style></head><body><header><img src="${new URL(LY.logo, location.href).href}" alt=""><div><h1>${esc(S.title || 'Session')}</h1><div class="meta">${meta}</div></div></header>
-  ${phases}${mats.length ? `<p class="foot"><b>Material gesamt:</b> ${mats.map(esc).join(', ')}</p>` : ''}${S.notes ? `<p class="foot"><b>Notizen:</b> ${esc(S.notes)}</p>` : ''}
-  <script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
+    #spPage{ width:186mm; }
+  </style></head><body><div id="spPage"><header><img src="${new URL(LY.logo, location.href).href}" alt=""><div><h1>${esc(S.title || 'Session')}</h1><div class="meta">${meta}</div></div></header>
+  ${phases}${mats.length ? `<p class="foot"><b>Material gesamt:</b> ${mats.map(esc).join(', ')}</p>` : ''}${S.notes ? `<p class="foot"><b>Notizen:</b> ${esc(S.notes)}</p>` : ''}</div>
+  <script>window.onload=function(){
+    // auf eine A4-Seite einpassen: 297 mm − 2 × 12 mm Rand ≈ 1030 px Höhe, 186 mm ≈ 703 px Breite
+    var b=document.getElementById('spPage'), h=b.scrollHeight, k=Math.min(1, 1030/h);
+    if(k<1){ b.style.transformOrigin='top left'; b.style.transform='scale('+k+')'; b.style.width=(186/k)+'mm'; document.body.style.height=(h*k)+'px'; document.body.style.overflow='hidden'; }
+    setTimeout(function(){window.print();},300);};<\/script></body></html>`);
   w.document.close();
 }
