@@ -68,7 +68,7 @@ async function spPutRaw(key, data) {
   if (r.error) throw r.error;
 }
 async function spLoad(key) { const d = await spGetRaw(key); return d && Array.isArray(d.items) ? d.items : []; }
-async function spWrite(key, items) { await spPutRaw(key, { items }); }
+async function spWrite(key, items) { const prev = (await spGetRaw(key)) || {}; await spPutRaw(key, Object.assign({}, prev, { items })); }   // weitere Felder (z. B. seeded) bleiben erhalten
 // frisch lesen, Eintrag ersetzen/einfügen bzw. entfernen, schreiben (andere Geräte überschreiben sich nicht gegenseitig)
 async function spSaveSession(S) { const list = await spLoad('sp_sessions'); const i = list.findIndex(x => x.id === S.id); S.updated = new Date().toISOString(); if (i >= 0) list[i] = S; else list.unshift(S); await spWrite('sp_sessions', list); }
 async function spDeleteSession(id) { const list = await spLoad('sp_sessions'); await spWrite('sp_sessions', list.filter(x => x.id !== id && x.parentId !== id)); }
@@ -102,7 +102,19 @@ async function renderSpHub(profile) {
   const back = { label: 'Trainingsplanung', go: () => renderTpHub(profile) };
   renderShell(profile, 'trainingsplan', T, `<p class="muted">Lade&hellip;</p>`, back);
   let list;
-  try { list = await spLoad('sp_sessions'); } catch (e) { renderShell(profile, 'trainingsplan', T, `<div class="card"><p class="error">Fehler: ${esc(e.message)}</p></div>`, back); return; }
+  try {
+    list = await spLoad('sp_sessions');
+    // Vorlagen (window.SP_SEED, z. B. Sportschule): je Vorlage einmalig übernehmen – gelöschte kommen nicht wieder
+    if (typeof SP_SEED !== 'undefined' && Array.isArray(SP_SEED) && SP_SEED.length) {
+      const raw = (await spGetRaw('sp_sessions')) || {}, seeded = Array.isArray(raw.seeded) ? raw.seeded : [];
+      const add = SP_SEED.filter(x => !seeded.includes(x.id) && !list.some(y => y.id === x.id));
+      if (add.length) {
+        list = add.map(x => JSON.parse(JSON.stringify(x))).concat(list);
+        await spPutRaw('sp_sessions', Object.assign({}, raw, { items: list, seeded: seeded.concat(add.map(x => x.id)) }));
+        toast(add.length + ' Vorlage(n) übernommen: ' + add.map(x => x.title).join(', '));
+      }
+    }
+  } catch (e) { renderShell(profile, 'trainingsplan', T, `<div class="card"><p class="error">Fehler: ${esc(e.message)}</p></div>`, back); return; }
   const mains = list.filter(s => !s.parentId || !list.some(x => x.id === s.parentId));
   const row = (s, child) => {
     const tot = spTotalSec(s), tgt = spNum(s.target);
@@ -439,7 +451,7 @@ const SPX = {
   p: (runs, o = {}) => `<w:p><w:pPr><w:spacing w:before='${o.before || 0}' w:after='${o.after || 0}'/>${o.align ? `<w:jc w:val='${o.align}'/>` : ''}${o.fill ? `<w:shd w:val='clear' w:color='auto' w:fill='${o.fill}'/>` : ''}</w:pPr>${runs.map(SPX.run).join('')}</w:p>`,
   tc: c => `<w:tc><w:tcPr><w:tcW w:w='${c.w}' w:type='dxa'/>${c.span > 1 ? `<w:gridSpan w:val='${c.span}'/>` : ''}${c.fill ? `<w:shd w:val='clear' w:color='auto' w:fill='${c.fill}'/>` : ''}<w:vAlign w:val='${c.va || 'top'}'/></w:tcPr>${(c.paras || [c.runs || []]).map(r => SPX.p(r, { align: c.align })).join('')}</w:tc>`,
   tr: (cells, head) => `<w:tr>${head ? "<w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>" : "<w:trPr><w:cantSplit/></w:trPr>"}${cells.map(SPX.tc).join('')}</w:tr>`,
-  tbl: (grid, rows, border) => `<w:tbl><w:tblPr><w:tblW w:w='${grid.reduce((a, x) => a + x, 0)}' w:type='dxa'/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(n => `<w:${n} w:val='${border === 'none' ? 'nil' : 'single'}' w:sz='4' w:space='0' w:color='${border || 'C9D3DC'}'/>`).join('')}</w:tblBorders><w:tblLayout w:type='fixed'/><w:tblCellMar><w:top w:w='45' w:type='dxa'/><w:left w:w='80' w:type='dxa'/><w:bottom w:w='45' w:type='dxa'/><w:right w:w='80' w:type='dxa'/></w:tblCellMar></w:tblPr><w:tblGrid>${grid.map(w => `<w:gridCol w:w='${w}'/>`).join('')}</w:tblGrid>${rows.join('')}</w:tbl>`
+  tbl: (grid, rows, border) => `<w:tbl><w:tblPr><w:tblW w:w='${grid.reduce((a, x) => a + x, 0)}' w:type='dxa'/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(n => `<w:${n} w:val='${border === 'none' ? 'nil' : 'single'}' w:sz='4' w:space='0' w:color='${border || 'C9D3DC'}'/>`).join('')}</w:tblBorders><w:tblLayout w:type='fixed'/><w:tblCellMar><w:top w:w='90' w:type='dxa'/><w:left w:w='110' w:type='dxa'/><w:bottom w:w='90' w:type='dxa'/><w:right w:w='110' w:type='dxa'/></w:tblCellMar></w:tblPr><w:tblGrid>${grid.map(w => `<w:gridCol w:w='${w}'/>`).join('')}</w:tblGrid>${rows.join('')}</w:tbl>`
 };
 // Layout der Ausgabe: BM-Standard; die Sportschul-App setzt window.SP_LAYOUT (Logo, Farben wie im Sportschul-Trainingsplan)
 const SP_LAY = () => Object.assign({ name: 'Balance Movement', logo: LOGO_SRC, logoW: 1440000, logoH: 567000, title: '00113D', bar: 'A1D7FF', barText: '00113D', head: 'EAF5FF', headText: '00113D', line: 'C9D3DC' }, window.SP_LAYOUT || {});
@@ -453,30 +465,48 @@ async function spExportDocx(S) {
   const tot = spTotalSec(S), tgt = spNum(S.target);
   const meta = [S.date ? new Date(S.date + 'T00:00:00').toLocaleDateString('de-DE') : '', S.start ? S.start + '–' + spClock(S.start, tot) + ' Uhr' : '', S.group, S.focus, 'geplant ≈ ' + Math.round(tot / 60) + ' min' + (tgt ? ' (Ziel ' + tgt + ' min)' : '')].filter(Boolean).join('  ·  ');
   const logoRun = logo ? `<w:r><w:drawing><wp:inline distT='0' distB='0' distL='0' distR='0'><wp:extent cx='${LY.logoW}' cy='${LY.logoH}'/><wp:docPr id='1' name='Logo'/><a:graphic><a:graphicData uri='http://schemas.openxmlformats.org/drawingml/2006/picture'><pic:pic><pic:nvPicPr><pic:cNvPr id='1' name='logo.png'/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed='rIdLogo'/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='${LY.logoW}' cy='${LY.logoH}'/></a:xfrm><a:prstGeom prst='rect'><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>` : '';
+  // Kopf: Logo | Titel + Eckdaten
   let body = SPX.tbl([2600, W - 2600], [SPX.tr([
     { w: 2600, va: 'center', paras: [[]] },
-    { w: W - 2600, va: 'center', paras: [[{ t: S.title || 'Session', b: true, sz: 34, color: NAVY }], [{ t: meta, sz: 18, color: '555555' }]] }
+    { w: W - 2600, va: 'center', paras: [[{ t: S.title || 'Session', b: true, sz: 44, color: NAVY }], [{ t: meta, sz: 21, color: '444444' }]] }
   ])], 'none').replace("<w:p><w:pPr><w:spacing w:before='0' w:after='0'/></w:pPr></w:p>", `<w:p><w:pPr><w:spacing w:before='0' w:after='0'/></w:pPr>${logoRun}</w:p>`);
-  body += SPX.p([], { after: 120 });
+  body += SPX.p([], { after: 160 });
+  // Zeitplan auf einen Blick
+  {
+    const g = [700, 6072, 1600, 2400], rows = [SPX.tr(['#', 'Phase', 'Dauer', S.start ? 'Uhrzeit' : ''].map((t, i) => ({ w: g[i], fill: BLUE, paras: [[{ t, b: true, sz: 20, color: LY.barText }]] })), true)];
+    let o = 0;
+    S.phases.forEach((p, pi) => { const sec = spPhaseSec(p);
+      rows.push(SPX.tr([{ w: g[0], align: 'center', paras: [[{ t: String(pi + 1), b: true, sz: 21 }]] }, { w: g[1], paras: [[{ t: p.name || 'Phase', b: true, sz: 21 }].concat(p.items.length ? [{ t: '   (' + p.items.length + ' Übung' + (p.items.length === 1 ? '' : 'en') + ')', sz: 18, color: '666666' }] : [])] },
+        { w: g[2], paras: [[{ t: '≈ ' + Math.round(sec / 60) + ' min', sz: 21 }]] }, { w: g[3], paras: [[{ t: S.start ? spClock(S.start, o) + '–' + spClock(S.start, o + sec) : '', sz: 21 }]] }]));
+      o += sec; });
+    rows.push(SPX.tr([{ w: g[0], fill: PALE, paras: [[]] }, { w: g[1], fill: PALE, paras: [[{ t: 'Gesamt', b: true, sz: 21, color: NAVY }]] }, { w: g[2], fill: PALE, paras: [[{ t: '≈ ' + Math.round(tot / 60) + ' min', b: true, sz: 21, color: NAVY }]] }, { w: g[3], fill: PALE, paras: [[{ t: S.start ? S.start + '–' + spClock(S.start, tot) : (tgt ? 'Ziel ' + tgt + ' min' : ''), b: true, sz: 21, color: NAVY }]] }]));
+    body += SPX.tbl(g, rows, LY.line) + SPX.p([], { after: 260 });
+  }
+  // Phasen: Spalten nur, wenn befüllt (Pause, Material) – Erklärung bekommt den Rest
   let off = 0;
   S.phases.forEach((p, pi) => {
     const sec = spPhaseSec(p);
-    const head = `${pi + 1}. ${p.name || 'Phase'}   ·   ≈ ${Math.round(sec / 60)} min${S.start ? '   ·   ' + spClock(S.start, off) + '–' + spClock(S.start, off + sec) : ''}`;
+    const head = `${pi + 1}.  ${p.name || 'Phase'}`, when = `≈ ${Math.round(sec / 60)} min${S.start ? '   ·   ' + spClock(S.start, off) + '–' + spClock(S.start, off + sec) : ''}`;
     off += sec;
-    const rows = [SPX.tr([{ w: W, span: 5, fill: BLUE, paras: [[{ t: head, b: true, sz: 22, color: LY.barText }]].concat(p.note ? [[{ t: p.note, i: true, sz: 17, color: LY.barText }]] : []) }])];
-    rows.push(SPX.tr(['Übung', 'Dosierung / Intensität', 'Pause', 'Erklärung / Coaching', 'Material'].map((t, i) => ({ w: grid[i], fill: PALE, paras: [[{ t, b: true, sz: 16, color: LY.headText }]] })), true));
-    p.items.forEach(it => rows.push(SPX.tr([
-      { w: grid[0], paras: [[{ t: it.name || '', b: true, sz: 18 }].concat(it.opt ? [{ t: '  (optional)', i: true, sz: 15, color: '888888' }] : [])] },
-      { w: grid[1], paras: [[{ t: spDose(it), sz: 17 }]] },
-      { w: grid[2], paras: [[{ t: spRest(it), sz: 17 }]] },
-      { w: grid[3], paras: [[{ t: it.expl || '', sz: 16, color: '333333' }]] },
-      { w: grid[4], paras: [[{ t: it.material || '', sz: 16 }]] }
-    ])));
-    body += SPX.tbl(grid, rows, LY.line) + SPX.p([], { after: 160 });
+    const hasRest = p.items.some(it => spRest(it)), hasMat = p.items.some(it => String(it.material || '').trim());
+    const cols = [{ k: 'name', t: 'Übung', w: 2900 }, { k: 'dose', t: 'Dosierung / Intensität', w: 2300 }].concat(hasRest ? [{ k: 'rest', t: 'Pause', w: 1000 }] : [], [{ k: 'expl', t: 'Erklärung / Coaching', w: 0 }], hasMat ? [{ k: 'mat', t: 'Material', w: 1400 }] : []);
+    const fixed = cols.reduce((a, c) => a + c.w, 0); cols.find(c => c.k === 'expl').w = W - fixed;
+    const g = cols.map(c => c.w);
+    const rows = [SPX.tr([{ w: W, span: cols.length, fill: BLUE, paras: [[{ t: head, b: true, sz: 28, color: LY.barText }, { t: '      ' + when, sz: 22, color: LY.barText }]].concat(p.note ? [[{ t: p.note, i: true, sz: 20, color: LY.barText }]] : []) }])];
+    rows.push(SPX.tr(cols.map(c => ({ w: c.w, fill: PALE, paras: [[{ t: c.t, b: true, sz: 18, color: LY.headText }]] })), true));
+    p.items.forEach((it, ii) => rows.push(SPX.tr(cols.map(c => {
+      if (c.k === 'name') return { w: c.w, paras: [[{ t: (pi + 1) + '.' + (ii + 1) + '  ', sz: 18, color: '777777' }, { t: it.name || '', b: true, sz: 22 }]].concat(it.opt ? [[{ t: 'optional', i: true, sz: 17, color: '888888' }]] : []) };
+      if (c.k === 'dose') return { w: c.w, paras: [[{ t: spDose(it), sz: 21 }]] };
+      if (c.k === 'rest') return { w: c.w, paras: [[{ t: spRest(it), sz: 21 }]] };
+      if (c.k === 'mat') return { w: c.w, paras: [[{ t: it.material || '', sz: 19 }]] };
+      return { w: c.w, paras: [[{ t: it.expl || '', sz: 20, color: '222222' }]] };
+    }))));
+    body += SPX.tbl(g, rows, LY.line) + SPX.p([], { after: 280 });
   });
   const mats = [...new Set(S.phases.flatMap(p => p.items.map(it => it.material)).flatMap(m => String(m || '').split(/[,;]/)).map(x => x.trim()).filter(Boolean))];
-  if (mats.length) body += SPX.p([{ t: 'Material gesamt: ', b: true, sz: 18, color: NAVY }, { t: mats.join(', '), sz: 18 }], { after: 80 });
-  if (S.notes) body += SPX.p([{ t: 'Notizen: ', b: true, sz: 18, color: NAVY }, { t: S.notes, sz: 18 }], { after: 80 });
+  const box = (label, text) => SPX.tbl([W], [SPX.tr([{ w: W, fill: PALE, paras: [[{ t: label, b: true, sz: 22, color: NAVY }], [{ t: text, sz: 21 }]] }])], LY.line) + SPX.p([], { after: 160 });
+  if (mats.length) body += box('Material', mats.join('  ·  '));
+  if (S.notes) body += box('Notizen', S.notes);
   const ns = "xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships' xmlns:wp='http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing' xmlns:a='http://schemas.openxmlformats.org/drawingml/2006/main' xmlns:pic='http://schemas.openxmlformats.org/drawingml/2006/picture'";
   const doc = `<?xml version='1.0' encoding='UTF-8' standalone='yes'?><w:document ${ns}><w:body>${body}<w:sectPr><w:pgSz w:w='11906' w:h='16838'/><w:pgMar w:top='567' w:right='567' w:bottom='567' w:left='567' w:header='0' w:footer='0' w:gutter='0'/></w:sectPr></w:body></w:document>`;
   const styles = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?><w:styles xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii='Calibri' w:hAnsi='Calibri' w:cs='Calibri'/><w:sz w:val='18'/><w:lang w:val='de-DE'/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after='0' w:line='240' w:lineRule='auto'/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>";
