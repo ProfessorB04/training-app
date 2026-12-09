@@ -43,16 +43,32 @@ function spClock(start, sec) {
 }
 
 // ---------- Speicher ----------
-async function spLoad(key) {
+// BM-App: Supabase-Tabelle tp_builder_store (key, data). Sportschul-App (sb-shim): Server-Speicher tool_store, Tool „trainingsplan“
+// (Werte als JSON-Text, Schlüssel müssen in TOOL_KEYS freigegeben sein).
+const SP_SHIM = () => typeof sb.api === 'function' && typeof sb.storeSet === 'function';
+async function spGetRaw(key) {
+  if (SP_SHIM()) {
+    const d = await sb.api('store_get', { tool: 'trainingsplan', prefix: key });
+    if (!d.ok) throw new Error(d.error || 'Server nicht erreichbar');
+    const v = d.data && d.data[key];
+    return v ? JSON.parse(v.value) : null;
+  }
   const r = await sb.from('tp_builder_store').select('data').eq('key', key).maybeSingle();
   if (r.error) throw r.error;
-  return (r.data && r.data.data && Array.isArray(r.data.data.items)) ? r.data.data.items : [];
+  return r.data ? r.data.data : null;
 }
-async function spWrite(key, items) {
+async function spPutRaw(key, data) {
+  if (SP_SHIM()) {
+    const d = await sb.storeSet('trainingsplan', { [key]: JSON.stringify(data) });
+    if (!d.ok) throw new Error(d.error || 'Speichern fehlgeschlagen');
+    return;
+  }
   const { data: { user } } = await sb.auth.getUser();
-  const r = await sb.from('tp_builder_store').upsert({ key, data: { items }, updated_at: new Date().toISOString(), updated_by: user && user.id });
+  const r = await sb.from('tp_builder_store').upsert({ key, data, updated_at: new Date().toISOString(), updated_by: user && user.id });
   if (r.error) throw r.error;
 }
+async function spLoad(key) { const d = await spGetRaw(key); return d && Array.isArray(d.items) ? d.items : []; }
+async function spWrite(key, items) { await spPutRaw(key, { items }); }
 // frisch lesen, Eintrag ersetzen/einfügen bzw. entfernen, schreiben (andere Geräte überschreiben sich nicht gegenseitig)
 async function spSaveSession(S) { const list = await spLoad('sp_sessions'); const i = list.findIndex(x => x.id === S.id); S.updated = new Date().toISOString(); if (i >= 0) list[i] = S; else list.unshift(S); await spWrite('sp_sessions', list); }
 async function spDeleteSession(id) { const list = await spLoad('sp_sessions'); await spWrite('sp_sessions', list.filter(x => x.id !== id && x.parentId !== id)); }
@@ -66,8 +82,7 @@ async function spLoadLib() {
     (await spLoad('sp_library')).forEach(x => add(x.name, 'Eigene', x.desc, x.material));
   } catch (e) {}
   try {
-    const r = await sb.from('tp_builder_store').select('data').eq('key', 'tp_builder_db_v2').maybeSingle();
-    const db = (r.data && r.data.data) || {};
+    const db = (await spGetRaw('tp_builder_db_v2')) || {};
     const CL = { mobility: 'Mobility', dynamic: 'Dynamic', power: 'Power', strength: 'Strength', accessory: 'Accessory', core: 'Core', conditioning: 'Conditioning' };
     Object.keys(CL).forEach(k => (Array.isArray(db[k]) ? db[k] : []).forEach(e => add(e.name, 'Trainingsplanung · ' + CL[k], e.desc)));
   } catch (e) {}
@@ -388,13 +403,11 @@ async function spOwnLibDialog() {
     const pick = [...host.querySelectorAll('select[data-i]')].filter(s => s.value).map(s => ({ x: own[+s.dataset.i], cat: s.value }));
     if (!pick.length) { toast('Bitte bei mindestens einer Übung eine Kategorie wählen.'); return; }
     try {
-      const r = await sb.from('tp_builder_store').select('data').eq('key', 'tp_builder_db_v2').maybeSingle();
-      if (r.error || !r.data) throw new Error('Übungskatalog nicht lesbar');
-      const db = r.data.data; let n = 0;
+      const db = await spGetRaw('tp_builder_db_v2');
+      if (!db) throw new Error('Übungskatalog nicht lesbar');
+      let n = 0;
       pick.forEach(({ x, cat }) => { if (!Array.isArray(db[cat])) db[cat] = []; if (db[cat].some(e => e.name.toLowerCase() === x.name.toLowerCase())) return; const e = { name: x.name, desc: x.desc || '' }; if (cat === 'strength') e.pattern = null; db[cat].push(e); n++; });
-      const { data: { user } } = await sb.auth.getUser();
-      const w = await sb.from('tp_builder_store').upsert({ key: 'tp_builder_db_v2', data: db, updated_at: new Date().toISOString(), updated_by: user && user.id });
-      if (w.error) throw w.error;
+      await spPutRaw('tp_builder_db_v2', db);
       const rest = own.filter(x => !pick.some(p => p.x === x)); await spWrite('sp_library', rest); SP_LIB = null;
       host.remove(); toast(n + ' Übung(en) in den Übungskatalog übernommen.');
     } catch (e) { toast('Fehler: ' + e.message); }
@@ -428,16 +441,18 @@ const SPX = {
   tr: (cells, head) => `<w:tr>${head ? "<w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>" : "<w:trPr><w:cantSplit/></w:trPr>"}${cells.map(SPX.tc).join('')}</w:tr>`,
   tbl: (grid, rows, border) => `<w:tbl><w:tblPr><w:tblW w:w='${grid.reduce((a, x) => a + x, 0)}' w:type='dxa'/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(n => `<w:${n} w:val='${border === 'none' ? 'nil' : 'single'}' w:sz='4' w:space='0' w:color='${border || 'C9D3DC'}'/>`).join('')}</w:tblBorders><w:tblLayout w:type='fixed'/><w:tblCellMar><w:top w:w='45' w:type='dxa'/><w:left w:w='80' w:type='dxa'/><w:bottom w:w='45' w:type='dxa'/><w:right w:w='80' w:type='dxa'/></w:tblCellMar></w:tblPr><w:tblGrid>${grid.map(w => `<w:gridCol w:w='${w}'/>`).join('')}</w:tblGrid>${rows.join('')}</w:tbl>`
 };
+// Layout der Ausgabe: BM-Standard; die Sportschul-App setzt window.SP_LAYOUT (Logo, Farben wie im Sportschul-Trainingsplan)
+const SP_LAY = () => Object.assign({ name: 'Balance Movement', logo: LOGO_SRC, logoW: 1440000, logoH: 567000, title: '00113D', bar: 'A1D7FF', barText: '00113D', head: 'EAF5FF', headText: '00113D', line: 'C9D3DC' }, window.SP_LAYOUT || {});
 async function spLogoB64() {
-  try { const r = await fetch(LOGO_SRC); const b = new Uint8Array(await r.arrayBuffer()); return { bytes: b }; } catch (e) { return null; }
+  try { const r = await fetch(SP_LAY().logo); const b = new Uint8Array(await r.arrayBuffer()); return { bytes: b }; } catch (e) { return null; }
 }
 async function spExportDocx(S) {
   if (!S) return;
-  const W = 10772, grid = [2700, 2050, 900, 4122, 1000], NAVY = '00113D', BLUE = 'A1D7FF', PALE = 'EAF5FF';
+  const LY = SP_LAY(), W = 10772, grid = [2700, 2050, 900, 4122, 1000], NAVY = LY.title, BLUE = LY.bar, PALE = LY.head;
   const logo = await spLogoB64();
   const tot = spTotalSec(S), tgt = spNum(S.target);
   const meta = [S.date ? new Date(S.date + 'T00:00:00').toLocaleDateString('de-DE') : '', S.start ? S.start + '–' + spClock(S.start, tot) + ' Uhr' : '', S.group, S.focus, 'geplant ≈ ' + Math.round(tot / 60) + ' min' + (tgt ? ' (Ziel ' + tgt + ' min)' : '')].filter(Boolean).join('  ·  ');
-  const logoRun = logo ? `<w:r><w:drawing><wp:inline distT='0' distB='0' distL='0' distR='0'><wp:extent cx='1440000' cy='567000'/><wp:docPr id='1' name='Logo'/><a:graphic><a:graphicData uri='http://schemas.openxmlformats.org/drawingml/2006/picture'><pic:pic><pic:nvPicPr><pic:cNvPr id='1' name='logo.png'/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed='rIdLogo'/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='1440000' cy='567000'/></a:xfrm><a:prstGeom prst='rect'><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>` : '';
+  const logoRun = logo ? `<w:r><w:drawing><wp:inline distT='0' distB='0' distL='0' distR='0'><wp:extent cx='${LY.logoW}' cy='${LY.logoH}'/><wp:docPr id='1' name='Logo'/><a:graphic><a:graphicData uri='http://schemas.openxmlformats.org/drawingml/2006/picture'><pic:pic><pic:nvPicPr><pic:cNvPr id='1' name='logo.png'/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed='rIdLogo'/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='${LY.logoW}' cy='${LY.logoH}'/></a:xfrm><a:prstGeom prst='rect'><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>` : '';
   let body = SPX.tbl([2600, W - 2600], [SPX.tr([
     { w: 2600, va: 'center', paras: [[]] },
     { w: W - 2600, va: 'center', paras: [[{ t: S.title || 'Session', b: true, sz: 34, color: NAVY }], [{ t: meta, sz: 18, color: '555555' }]] }
@@ -448,8 +463,8 @@ async function spExportDocx(S) {
     const sec = spPhaseSec(p);
     const head = `${pi + 1}. ${p.name || 'Phase'}   ·   ≈ ${Math.round(sec / 60)} min${S.start ? '   ·   ' + spClock(S.start, off) + '–' + spClock(S.start, off + sec) : ''}`;
     off += sec;
-    const rows = [SPX.tr([{ w: W, span: 5, fill: BLUE, paras: [[{ t: head, b: true, sz: 22, color: NAVY }]].concat(p.note ? [[{ t: p.note, i: true, sz: 17, color: NAVY }]] : []) }])];
-    rows.push(SPX.tr(['Übung', 'Dosierung / Intensität', 'Pause', 'Erklärung / Coaching', 'Material'].map((t, i) => ({ w: grid[i], fill: PALE, paras: [[{ t, b: true, sz: 16, color: NAVY }]] })), true));
+    const rows = [SPX.tr([{ w: W, span: 5, fill: BLUE, paras: [[{ t: head, b: true, sz: 22, color: LY.barText }]].concat(p.note ? [[{ t: p.note, i: true, sz: 17, color: LY.barText }]] : []) }])];
+    rows.push(SPX.tr(['Übung', 'Dosierung / Intensität', 'Pause', 'Erklärung / Coaching', 'Material'].map((t, i) => ({ w: grid[i], fill: PALE, paras: [[{ t, b: true, sz: 16, color: LY.headText }]] })), true));
     p.items.forEach(it => rows.push(SPX.tr([
       { w: grid[0], paras: [[{ t: it.name || '', b: true, sz: 18 }].concat(it.opt ? [{ t: '  (optional)', i: true, sz: 15, color: '888888' }] : [])] },
       { w: grid[1], paras: [[{ t: spDose(it), sz: 17 }]] },
@@ -457,7 +472,7 @@ async function spExportDocx(S) {
       { w: grid[3], paras: [[{ t: it.expl || '', sz: 16, color: '333333' }]] },
       { w: grid[4], paras: [[{ t: it.material || '', sz: 16 }]] }
     ])));
-    body += SPX.tbl(grid, rows) + SPX.p([], { after: 160 });
+    body += SPX.tbl(grid, rows, LY.line) + SPX.p([], { after: 160 });
   });
   const mats = [...new Set(S.phases.flatMap(p => p.items.map(it => it.material)).flatMap(m => String(m || '').split(/[,;]/)).map(x => x.trim()).filter(Boolean))];
   if (mats.length) body += SPX.p([{ t: 'Material gesamt: ', b: true, sz: 18, color: NAVY }, { t: mats.join(', '), sz: 18 }], { after: 80 });
@@ -493,17 +508,18 @@ function spExportPdf(S) {
   }).join('');
   const mats = [...new Set(S.phases.flatMap(p => p.items.map(it => it.material)).flatMap(m => String(m || '').split(/[,;]/)).map(x => x.trim()).filter(Boolean))];
   const meta = [S.date ? new Date(S.date + 'T00:00:00').toLocaleDateString('de-DE') : '', S.start ? S.start + '–' + spClock(S.start, tot) + ' Uhr' : '', S.group, S.focus, 'geplant ≈ ' + Math.round(tot / 60) + ' min' + (tgt ? ' (Ziel ' + tgt + ' min)' : '')].filter(Boolean).map(esc).join(' · ');
+  const LY = SP_LAY(), c = h => '#' + h;
   const w = window.open('', '_blank');
   if (!w) { toast('Bitte Pop-ups für diese Seite erlauben.'); return; }
   w.document.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${esc(S.title || 'Session')}</title><style>
     @page{ size:A4; margin:12mm; } body{ font-family:-apple-system,"Helvetica Neue",Arial,sans-serif; color:#1d2730; font-size:11px; margin:0; }
-    header{ display:flex; gap:16px; align-items:center; border-bottom:3px solid #a1d7ff; padding-bottom:8px; margin-bottom:10px; } header img{ height:44px; }
-    h1{ font-size:20px; margin:0; color:#00113d; } .meta{ color:#555; margin-top:2px; }
-    section{ margin-bottom:10px; } h2{ display:flex; justify-content:space-between; background:#a1d7ff; color:#00113d; font-size:13px; margin:0; padding:5px 8px; border-radius:4px 4px 0 0; } h2 .t{ font-weight:600; }
-    .pn{ margin:0; padding:3px 8px; background:#eaf5ff; font-style:italic; }
-    table{ width:100%; border-collapse:collapse; } th{ background:#eaf5ff; color:#00113d; text-align:left; font-size:10px; } th,td{ border:1px solid #c9d3dc; padding:4px 6px; vertical-align:top; } td.ex{ white-space:pre-line; color:#333; } tr{ page-break-inside:avoid; }
+    header{ display:flex; gap:16px; align-items:center; border-bottom:3px solid ${c(LY.bar)}; padding-bottom:8px; margin-bottom:10px; } header img{ height:${LY.pdfLogoH || 44}px; }
+    h1{ font-size:20px; margin:0; color:${c(LY.title)}; } .meta{ color:#555; margin-top:2px; }
+    section{ margin-bottom:10px; } h2{ display:flex; justify-content:space-between; background:${c(LY.bar)}; color:${c(LY.barText)}; font-size:13px; margin:0; padding:5px 8px; border-radius:4px 4px 0 0; -webkit-print-color-adjust:exact; print-color-adjust:exact; } h2 .t{ font-weight:600; }
+    .pn{ margin:0; padding:3px 8px; background:${c(LY.head)}; font-style:italic; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    table{ width:100%; border-collapse:collapse; } th{ background:${c(LY.head)}; color:${c(LY.headText)}; text-align:left; font-size:10px; -webkit-print-color-adjust:exact; print-color-adjust:exact; } th,td{ border:1px solid ${c(LY.line)}; padding:4px 6px; vertical-align:top; } td.ex{ white-space:pre-line; color:#333; } tr{ page-break-inside:avoid; }
     i{ color:#888; } .foot{ margin-top:6px; }
-  </style></head><body><header><img src="${location.origin}${location.pathname.replace(/[^/]*$/, '')}${LOGO_SRC}" alt=""><div><h1>${esc(S.title || 'Session')}</h1><div class="meta">${meta}</div></div></header>
+  </style></head><body><header><img src="${new URL(LY.logo, location.href).href}" alt=""><div><h1>${esc(S.title || 'Session')}</h1><div class="meta">${meta}</div></div></header>
   ${phases}${mats.length ? `<p class="foot"><b>Material gesamt:</b> ${mats.map(esc).join(', ')}</p>` : ''}${S.notes ? `<p class="foot"><b>Notizen:</b> ${esc(S.notes)}</p>` : ''}
   <script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
   w.document.close();
