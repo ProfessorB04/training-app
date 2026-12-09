@@ -26,6 +26,11 @@ function renderTpHub(profile) {
         <span class="mc-title">Correctives</span>
         <span class="mc-sub">Individuelle Hausaufgaben je Athlet:in: Schwerpunkte, &Uuml;bungen mit Erl&auml;uterung, Anzahl/Dauer und H&auml;ufigkeit &mdash; zum Abhaken in der App</span>
       </button>
+      <button class="menu-card tint-plan" type="button" id="tpSpBtn">
+        <span class="mc-icon">&#128336;</span>
+        <span class="mc-title">Session-Planer</span>
+        <span class="mc-sub">Einzelne Einheiten (45&ndash;90 min) mit eigenen Phasen planen, Varianten ableiten, als Word/PDF ausgeben</span>
+      </button>
       <a class="menu-card tint-warm" href="warmup.html" style="text-decoration:none;">
         <span class="mc-icon">&#128293;</span>
         <span class="mc-title">Warm-Up</span>
@@ -43,6 +48,7 @@ function renderTpHub(profile) {
   document.getElementById('tpOverBtn').onclick = () => renderTpOverview(profile);
   document.getElementById('tpCondBtn').onclick = () => renderConditionHub(profile);
   document.getElementById('tpCrBtn').onclick = () => renderCrHub(profile);
+  document.getElementById('tpSpBtn').onclick = () => renderSpHub(profile);
 }
 
 let TP_EVAL_PLAN = '';

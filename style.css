@@ -798,3 +798,40 @@ td.lm-man sup{ font-size:.65em; margin-left:2px; }
 .cd-fold[open] > summary > div:first-child::before{ transform:rotate(90deg); }
 .cd-fold[open] > summary{ margin-bottom:10px; }
 .cd-fold + .cd-fold{ margin-top:8px; }
+
+/* Session-Planer (2026-12-09) */
+.ghost-btn{ background:transparent; border:0; color:var(--ink-soft); cursor:pointer; padding:4px 6px; border-radius:6px; font-size:.95rem; line-height:1; }
+.ghost-btn:hover{ background:rgba(0,0,0,.06); color:var(--ink); }
+.sp-filter{ display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; } .sp-filter input{ flex:1 1 240px; max-width:380px; }
+.sp-row{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:10px 4px; border-bottom:1px solid #edf0f3; }
+.sp-row.child{ padding-left:26px; background:#fafcfe; }
+.sp-row-main{ flex:1 1 260px; display:flex; flex-direction:column; gap:2px; }
+.sp-row-act{ display:flex; gap:6px; flex-wrap:wrap; }
+.sp-time{ font-weight:700; font-size:.85rem; padding:3px 9px; border-radius:12px; background:#eef2f5; white-space:nowrap; }
+.sp-time.ok{ background:#e2f3e8; color:#1f6b3d; } .sp-time.over{ background:#f6e3e0; color:#9b2f22; } .sp-time.under{ background:#f3efe1; color:#7a5b0c; }
+.sp-head-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:10px 14px; }
+.sp-head-grid .wide{ grid-column:1 / -1; }
+.sp-head-grid label, .sp-item-grid label, .sp-notes{ display:flex; flex-direction:column; gap:4px; font-size:.78rem; font-weight:600; color:var(--ink-soft); }
+.sp-pair{ display:flex; gap:4px; align-items:center; } .sp-pair input{ min-width:0; flex:1; } .sp-pair select{ width:auto; }
+.sp-timeline{ display:flex; height:26px; margin-top:14px; border-radius:8px; overflow:hidden; background:#f1f4f7; }
+.sp-tl-seg{ display:flex; align-items:center; justify-content:center; font-size:.7rem; font-weight:700; color:#00113d; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 4px; border-right:2px solid #fff; min-width:0; }
+.sp-tl-seg.c0{ background:#a1d7ff; } .sp-tl-seg.c1{ background:#bfe3c9; } .sp-tl-seg.c2{ background:#fde2b8; } .sp-tl-seg.c3{ background:#d9ccf3; } .sp-tl-seg.c4{ background:#f7c9c2; } .sp-tl-seg.c5{ background:#cfe6e9; }
+.sp-tl-free{ background:repeating-linear-gradient(45deg,#e6ebf0 0 6px,#f6f8fa 6px 12px); }
+.sp-sum{ margin-top:8px; font-size:.88rem; } .sp-over{ color:#9b2f22; font-weight:700; } .sp-under{ color:#7a5b0c; font-weight:700; } .sp-ok{ color:#1f6b3d; font-weight:700; }
+.sp-phase-head{ display:flex; gap:8px; align-items:center; }
+.sp-pnum{ width:28px; height:28px; border-radius:50%; background:#00113d; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; flex:none; }
+.sp-pname{ flex:1; font-weight:700; font-size:1.05rem; } .sp-ptime{ font-weight:700; color:#00113d; white-space:nowrap; font-size:.9rem; }
+.sp-pnote{ margin:8px 0 6px; width:100%; font-size:.88rem; }
+.sp-item{ border:1px solid #e3e8ed; border-radius:10px; padding:10px; margin:8px 0; background:#fff; }
+.sp-item.opt{ border-style:dashed; background:#fbfcfd; }
+.sp-item-top{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.sp-name{ flex:1 1 240px; font-weight:600; }
+.sp-src{ font-size:.72rem; color:var(--ink-soft); max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sp-opt{ display:flex; gap:4px; align-items:center; font-size:.78rem; color:var(--ink-soft); } .sp-opt input{ width:auto; }
+.sp-isec{ font-size:.8rem; font-weight:700; color:#00113d; white-space:nowrap; }
+.sp-item-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(118px, 1fr)); gap:8px; margin:8px 0; }
+.sp-item textarea{ width:100%; font-size:.85rem; }
+.sp-addphase{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.sp-bar{ position:sticky; bottom:0; display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:#fff; border-top:1px solid #e3e8ed; padding:10px 12px; margin:12px -4px 0; z-index:5; box-shadow:0 -4px 12px rgba(0,0,0,.05); }
+.sp-var-btns{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; } .sp-var-btns button.on{ outline:3px solid #00113d; }
+.sp-own{ max-height:55vh; overflow:auto; } .sp-own-row{ display:flex; gap:10px; align-items:center; padding:6px 0; border-bottom:1px solid #edf0f3; } .sp-own-row > div{ flex:1; } .sp-own-row select{ width:auto; }
