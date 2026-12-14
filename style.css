@@ -835,3 +835,31 @@ td.lm-man sup{ font-size:.65em; margin-left:2px; }
 .sp-bar{ position:sticky; bottom:0; display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:#fff; border-top:1px solid #e3e8ed; padding:10px 12px; margin:12px -4px 0; z-index:5; box-shadow:0 -4px 12px rgba(0,0,0,.05); }
 .sp-var-btns{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; } .sp-var-btns button.on{ outline:3px solid #00113d; }
 .sp-own{ max-height:55vh; overflow:auto; } .sp-own-row{ display:flex; gap:10px; align-items:center; padding:6px 0; border-bottom:1px solid #edf0f3; } .sp-own-row > div{ flex:1; } .sp-own-row select{ width:auto; }
+/* Gesamtübersicht Plan + Rückmeldungen (2026-12-14) */
+.tpo-sum summary{ cursor:pointer; list-style:none; }
+.tpo-sum summary::-webkit-details-marker{ display:none; }
+.tpo-sum summary::before{ content:'▸ '; color:var(--ink-soft); }
+.tpo-sum details[open] summary::before{ content:'▾ '; }
+.tpo-sumh{ font-size:.95rem; margin:14px 0 8px; }
+.tpo-sumgrid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px; }
+.tpo-sumcat{ border-left:4px solid var(--cat); background:var(--paper); border-radius:0 8px 8px 0; padding:8px 10px; }
+.tpo-sumlabel{ font-weight:800; color:var(--cat); }
+.tpo-sumline{ font-size:.85rem; margin-top:4px; }
+.tpo-sumw{ display:inline-block; font-size:.72rem; font-weight:700; background:#fff; border:1px solid var(--line); border-radius:6px; padding:0 6px; margin-right:6px; }
+.tpo-sumex{ font-size:.75rem; color:var(--ink-soft); margin-top:2px; }
+.tpo-donetab td, .tpo-donetab th{ font-size:.82rem; white-space:nowrap; }
+.tpo-donetab td:first-child{ white-space:normal; min-width:160px; }
+.tpo-wlink{ cursor:pointer; text-decoration:underline dotted; }
+.tpo-wkh{ font-size:1rem; margin:18px 0 10px; }
+.tpo-act{ font-size:.8rem; margin-top:3px; }
+.tpo-act.done{ color:#1c6b47; }
+.tpo-act.swap{ color:#8a5a00; }
+.tpo-act.skip{ color:#b42318; }
+.tpo-act.note{ color:#9a4a0b; background:#fff4e5; border-radius:6px; padding:2px 6px; }
+.tpo-new{ font-size:.72rem; font-weight:700; background:#fde2d2; color:#a0371b; border-radius:99px; padding:1px 7px; margin-left:4px; }
+.tpo-feed{ border:2px solid #f3b38a; }
+.tpo-feedrow{ border-top:1px solid var(--line); padding:8px 0; }
+.tpo-feedhead{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.tpo-feedhead .small-btn{ width:auto; }
+.tpo-feed .tp-ul{ margin:4px 0 0; }
+.tpo-feedmore summary{ cursor:pointer; color:var(--brand-dark); font-weight:600; padding:6px 0; }

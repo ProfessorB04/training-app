@@ -300,6 +300,43 @@ async function renderTpAthlete(profile, plan, uid, name, weekSel) {
   appEl.querySelectorAll('tr.tp-row[data-w]').forEach(r => { r.onclick = () => { renderTpAthlete(profile, plan, uid, name, +r.dataset.w); window.scrollTo(0, 0); }; });
 }
 
+// ---------- Kurzform der gemachten Sätze: „3×8 · 40 kg“ bzw. „8/8/6 · 40/42,5/45 kg“ ----------
+function tpSetsShort(ex) {
+  const s = (ex.sets || []).filter(x => x.done && (parseFloat(x.reps) > 0 || parseFloat(x.sec) > 0));
+  if (!s.length) return '';
+  const same = a => a.every(v => v === a[0]);
+  const reps = s.map(x => parseFloat(x.reps) > 0 ? String(x.reps) : ''), secs = s.map(x => parseFloat(x.sec) > 0 ? String(x.sec) : '');
+  const kgs = s.map(x => parseFloat(x.kg) > 0 ? tpKgText(x.kg) : '');
+  let vol;
+  if (reps.some(Boolean)) vol = same(reps) ? `${s.length}&times;${reps[0]}` : reps.map(r => r || '–').join('/');
+  else vol = same(secs) ? `${s.length}&times;${secs[0]} s` : secs.join('/') + ' s';
+  const kg = kgs.some(Boolean) ? (same(kgs) ? `${kgs[0]} kg` : kgs.map(k => k || '0').join('/') + ' kg') : '';
+  return vol + (kg ? ' &middot; ' + kg : '');
+}
+
+// ---------- Rückmeldungen der Athlet:innen (Tausch, weggelassen, extra, Notiz) ----------
+function tpLogEvents(l) {
+  const out = [];
+  (l.exercises || []).forEach((e, i) => {
+    const base = l.plan_id + '|' + l.user_id + '|' + l.week + '|' + l.day + '|' + i + '|';
+    if (e.status === 'swapped' && e.swappedTo) out.push({ sig: base + 's|' + e.swappedTo, kind: 'swap', html: `&#8644; getauscht: ${esc(tpLabel(e))} &rarr; <b>${esc(e.swappedTo)}</b>` });
+    else if (e.status === 'skipped') out.push({ sig: base + 'k', kind: 'skip', html: `&#10060; weggelassen: ${esc(tpLabel(e))}` });
+    else if (e.status === 'extra') out.push({ sig: base + 'x|' + e.name, kind: 'extra', html: `&#10133; zus&auml;tzlich: ${esc(e.name)}` });
+    const n = (e.athleteNote || '').trim();
+    if (n) out.push({ sig: base + 'n|' + n, kind: 'note', html: `&#128172; <b>${esc(tpExerciseKey(e))}:</b> ${esc(n)}` });
+  });
+  return out;
+}
+const TP_SEEN_KEY = (profile) => 'tp_seen_' + (profile && profile.id || 'x');
+async function tpSeenLoad(profile) {
+  try { if (typeof spGetRaw === 'function') { const d = await spGetRaw(TP_SEEN_KEY(profile)); if (d) return d; } } catch (e) { /* lokal weiter */ }
+  try { return JSON.parse(localStorage.getItem(TP_SEEN_KEY(profile)) || 'null'); } catch (e) { return null; }
+}
+async function tpSeenSave(profile, data) {
+  try { localStorage.setItem(TP_SEEN_KEY(profile), JSON.stringify(data)); } catch (e) { /* egal */ }
+  try { if (typeof spPutRaw === 'function') await spPutRaw(TP_SEEN_KEY(profile), data); } catch (e) { /* lokal gespeichert */ }
+}
+
 // ---------- Aktuelle Trainingsübersicht: sichtbare Pläne der Athlet:innen ----------
 async function renderTpOverview(profile) {
   const back = { label: 'Trainingsplanung', go: () => renderTpHub(profile) };
@@ -310,9 +347,11 @@ async function renderTpOverview(profile) {
     sb.from('tp_assignments').select('plan_id, user_id, active').eq('active', true),
     sb.from('tp_plan_versions').select('id, plan_id, from_week, user_ids, created_at, content'),
     sb.from('profiles').select('id, name'),
-    sb.from('tp_logs').select('plan_id, user_id, completed'),
+    sb.from('tp_logs').select('plan_id, user_id, week, day, entry_date, completed, exercises, updated_at'),
     typeof cdLoadAll === 'function' ? cdLoadAll().catch(() => ({ sessions: [], asg: [], logs: [] })) : { sessions: [], asg: [], logs: [] },
   ]);
+  const seenRaw = await tpSeenLoad(profile);
+  const SEEN = seenRaw && Array.isArray(seenRaw.sigs) ? seenRaw : { sigs: [], since: new Date(Date.now() - 14 * 86400000).toISOString() };
   const err = [pRes, aRes, vRes, prRes].map(r => r.error).filter(Boolean)[0];
   const doneOf = (pid, u) => (lRes.data || []).filter(l => l.plan_id === pid && l.user_id === u && l.completed).length;
   if (err) { renderShell(profile, 'trainingsplan', T, `<div class="card"><p class="error">Fehler: ${esc(err.message)}</p></div>`, back); return; }
@@ -326,6 +365,22 @@ async function renderTpOverview(profile) {
     const appTitle = ((g && g.content && g.content.appTitle) || '').trim();
     return { p, members, appTitle, cur: tpWeekOfDate(p.start_date, p.weeks) || 1, variantUsers, changes: vers.filter(v => !v.user_ids && v.from_week > 1).length };
   }).filter(x => x.members.length);
+  // Neue Rückmeldungen (getauscht/weggelassen/extra/Notiz) aller aktiven Pläne, noch nicht als gesehen markiert
+  const seenSet = new Set(SEEN.sigs);
+  const activeOf = new Set(); plans.forEach(x => x.members.forEach(u => activeOf.add(x.p.id + '|' + u)));
+  const fresh = (lRes.data || []).filter(l => activeOf.has(l.plan_id + '|' + l.user_id) && (!SEEN.since || (l.updated_at || '') >= SEEN.since))
+    .map(l => ({ l, ev: tpLogEvents(l).filter(e => !seenSet.has(e.sig)) })).filter(x => x.ev.length)
+    .sort((a, b) => (b.l.updated_at || '').localeCompare(a.l.updated_at || ''));
+  const newBy = {}; fresh.forEach(x => { const k = x.l.plan_id + '|' + x.l.user_id; newBy[k] = (newBy[k] || 0) + x.ev.length; });
+  const planOf = id => (plans.find(y => y.p.id === id) || {}).p || {};
+  const feedHtml = fresh.length ? `<div class="card tpo-feed">
+      <div class="ath-toolbar" style="margin-bottom:6px;"><h2 style="margin:0;">&#128172; Neu von Athlet:innen <span class="tpo-new">${fresh.reduce((n, x) => n + x.ev.length, 0)}</span></h2><span class="spacer"></span>
+        <button type="button" class="secondary small-btn" id="tpoSeenAll">&#10003; Alle als gesehen markieren</button></div>
+      ${fresh.map((x, i) => `${i === 6 ? `<details class="tpo-feedmore"><summary>${fresh.length - 6} weitere anzeigen</summary>` : ''}<div class="tpo-feedrow">
+        <div class="tpo-feedhead"><b>${esc(names[x.l.user_id] || 'Unbekannt')}</b> <span class="muted-inline">${esc(planOf(x.l.plan_id).title || '')} &middot; Woche ${x.l.week}, Tag ${x.l.day}${x.l.updated_at ? ' &middot; ' + new Date(x.l.updated_at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : ''}${x.l.completed ? ' &middot; &#10003; erledigt' : ''}</span>
+          <span class="spacer"></span><button type="button" class="secondary small-btn" data-feedopen="${i}">Ansehen</button><button type="button" class="secondary small-btn" data-feedseen="${i}" title="Als gesehen markieren">&#10003;</button></div>
+        <ul class="tp-ul">${x.ev.map(e => `<li class="ev-${e.kind}">${e.html}</li>`).join('')}</ul></div>`).join('')}${fresh.length > 6 ? '</details>' : ''}
+      <p class="hint" style="margin:6px 0 0;">Sobald eine Athletin eine &Uuml;bung tauscht, wegl&auml;sst, eine zus&auml;tzliche eintr&auml;gt oder eine Notiz schreibt, erscheint es hier &ndash; auch mitten im Plan. &bdquo;&#10003;&ldquo; blendet den Eintrag aus; &auml;ndert sie die Notiz, erscheint er wieder.</p></div>` : '';
   const cards = plans.map(x => `
     <div class="card tpo-card">
       <div class="tpo-head">
@@ -340,12 +395,12 @@ async function renderTpOverview(profile) {
       ${x.changes ? `<div class="hint" style="margin:0 0 8px;">&#9998; ${x.changes} &Auml;nderung(en) ab einer sp&auml;teren Woche</div>` : ''}
       <div class="tpo-people">
         <button type="button" class="tpo-chip group" data-plan="${x.p.id}" data-uid="">&#128101; Gruppenplan</button>
-        ${x.members.map(u => `<button type="button" class="tpo-chip" data-plan="${x.p.id}" data-uid="${u}">${esc(names[u] || 'Unbekannt')} <span class="tpo-cnt" title="erledigte Einheiten">${doneOf(x.p.id, u)}/${x.p.weeks * x.p.days}</span>${x.variantUsers.has(u) ? ' <span class="tpo-var" title="Hat eine eigene Variante">Variante</span>' : ''}</button>`).join('')}
+        ${x.members.map(u => `<button type="button" class="tpo-chip" data-plan="${x.p.id}" data-uid="${u}">${esc(names[u] || 'Unbekannt')} <span class="tpo-cnt" title="erledigte Einheiten">${doneOf(x.p.id, u)}/${x.p.weeks * x.p.days}</span>${newBy[x.p.id + '|' + u] ? ` <span class="tpo-new" title="Neue Notizen/&Auml;nderungen">&#128172; ${newBy[x.p.id + '|' + u]}</span>` : ''}${x.variantUsers.has(u) ? ' <span class="tpo-var" title="Hat eine eigene Variante">Variante</span>' : ''}</button>`).join('')}
       </div>
     </div>`).join('');
   const cdHtml = typeof cdOverviewHtml === 'function' ? cdOverviewHtml(CD, names) : '';
   const content = (plans.length ? `
-    <p class="hint" style="margin-top:0;">Alle Pl&auml;ne, die Athlet:innen gerade unter &bdquo;Mein Trainingsplan&ldquo; (Kraft) und &bdquo;Conditioning&ldquo; sehen. Auf eine Person (oder &bdquo;Gruppenplan&ldquo;) klicken, um alle &Uuml;bungen bzw. Eintragungen zu sehen.</p>${cards}`
+    <p class="hint" style="margin-top:0;">Alle Pl&auml;ne, die Athlet:innen gerade unter &bdquo;Mein Trainingsplan&ldquo; (Kraft) und &bdquo;Conditioning&ldquo; sehen. Auf eine Person (oder &bdquo;Gruppenplan&ldquo;) klicken, um Gesamt&uuml;bersicht, alle &Uuml;bungen bzw. Eintragungen zu sehen.</p>${feedHtml}${cards}`
     : `<div class="card"><h2>Keine aktiven Kraft-Pl&auml;ne</h2><p class="muted">In der Trainingsplanung einen Plan erstellen und &bdquo;&#128242; In App ver&ouml;ffentlichen&ldquo;.</p></div>`) + cdHtml;
   renderShell(profile, 'trainingsplan', T, content, back);
   if (cdHtml) cdWireOverview(profile, CD, names, { label: 'Aktuelle Trainingsübersicht', go: () => renderTpOverview(profile) });
@@ -378,6 +433,21 @@ async function renderTpOverview(profile) {
       toast('Plan gelöscht.'); renderTpOverview(profile);
     };
   });
+  const markSeen = async (list) => {
+    list.forEach(x => x.ev.forEach(e => seenSet.add(e.sig)));
+    // nur Signaturen behalten, die es noch gibt (Liste bleibt klein)
+    const all = new Set(); (lRes.data || []).forEach(l => tpLogEvents(l).forEach(e => all.add(e.sig)));
+    await tpSeenSave(profile, { sigs: [...seenSet].filter(s => all.has(s)), since: SEEN.since || null });
+  };
+  const sa = document.getElementById('tpoSeenAll');
+  if (sa) sa.onclick = async () => { sa.disabled = true; await markSeen(fresh); renderTpOverview(profile); };
+  appEl.querySelectorAll('[data-feedseen]').forEach(b => { b.onclick = async () => { b.disabled = true; await markSeen([fresh[+b.dataset.feedseen]]); renderTpOverview(profile); }; });
+  appEl.querySelectorAll('[data-feedopen]').forEach(b => {
+    b.onclick = () => {
+      const x = fresh[+b.dataset.feedopen], pl = plans.find(y => y.p.id === x.l.plan_id);
+      renderTpPlanDetail(profile, pl.p, x.l.user_id, names[x.l.user_id], x.l.week);
+    };
+  });
   appEl.querySelectorAll('.tpo-chip[data-plan]').forEach(b => {
     b.onclick = () => {
       const x = plans.find(y => y.p.id === b.dataset.plan);
@@ -386,13 +456,65 @@ async function renderTpOverview(profile) {
   });
 }
 
+// Gesamtübersicht eines Plans: Intensitäten je Kategorie über alle Wochen + (je Person) gemachte Wdh/Gewichte
+function tpPlanSummaryHtml(plan, versions, uid, name, logs, cur) {
+  const weeks = Array.from({ length: plan.weeks }, (_, i) => i + 1);
+  const days = Array.from({ length: plan.days }, (_, i) => i + 1);
+  const prescTxt = pr => pr ? [pr.sets ? pr.sets + ' Sätze' : '', pr.reps ? pr.reps + ' Wdh.' : '', pr.tempo ? 'Tempo ' + pr.tempo : '', pr.pause ? 'Pause ' + pr.pause : ''].filter(Boolean).join(' · ') : '';
+  // je Kategorie und Woche: Vorgabe + Übungen
+  const rows = TP_CATS.map(c => {
+    const per = weeks.map(w => {
+      const content = tpContentFor(versions, w, uid);
+      const items = days.flatMap(d => tpDayItems(content, d).filter(it => it.cat === c.key));
+      return { txt: items.length ? prescTxt(items[0].presc) : null, n: items.length, ex: [...new Set(items.map(tpLabel))] };
+    });
+    return { c, per };
+  }).filter(r => r.per.some(x => x.n));
+  // gleiche Vorgaben über aufeinanderfolgende Wochen zusammenfassen
+  const spans = per => { const out = []; per.forEach((x, i) => { const last = out[out.length - 1]; if (last && last.txt === x.txt && last.exKey === x.ex.join('|')) last.to = i + 1; else out.push({ from: i + 1, to: i + 1, txt: x.txt, exKey: x.ex.join('|'), ex: x.ex, n: x.n }); }); return out; };
+  const wl = (a, b) => a === b ? 'Woche ' + a : 'Woche ' + a + '–' + b;
+  const intens = rows.map(r => {
+    const sp = spans(r.per).filter(x => x.n);
+    return `<div class="tpo-sumcat" style="--cat:${r.c.color}"><div class="tpo-sumlabel">${esc(r.c.label)}</div>
+      ${sp.map(x => `<div class="tpo-sumline">${sp.length > 1 || plan.weeks > 1 ? `<span class="tpo-sumw">${wl(x.from, x.to)}</span>` : ''}<span>${x.txt ? esc(x.txt) : '<span class="muted">ohne Vorgabe</span>'}</span>
+        <div class="tpo-sumex">${x.ex.map(esc).join(' &middot; ')}</div></div>`).join('')}</div>`;
+  }).join('');
+  // gemacht (nur Person): je Übung und Woche die Sätze in Kurzform
+  let doneHtml = '';
+  if (uid) {
+    const t = {}, order = [];
+    logs.slice().sort((a, b) => a.week - b.week || a.day - b.day).forEach(l => (l.exercises || []).forEach(ex => {
+      const cat = TP_CAT[ex.cat] || { color: TP_EXTRA_COLOR, type: 'sets', label: 'Extra' };
+      if (cat.type === 'check') return;
+      const k = tpExerciseKey(ex);
+      let txt = ex.status === 'skipped' ? '<span class="muted">weggelassen</span>' : tpSetsShort(ex);
+      if (!txt) return;
+      if (!t[k]) { t[k] = { cat, wk: {}, swapped: ex.status === 'swapped', extra: ex.status === 'extra' }; order.push(k); }
+      (t[k].wk[l.week] = t[k].wk[l.week] || []).push((plan.days > 1 ? `<span class="muted-inline">T${l.day}</span> ` : '') + txt);
+    }));
+    const catIdx = k => { const i = TP_CATS.indexOf(t[k].cat); return i < 0 ? 99 : i; };
+    order.sort((a, b) => catIdx(a) - catIdx(b));
+    const wkWith = weeks.filter(w => order.some(k => t[k].wk[w]));
+    doneHtml = order.length ? `<h3 class="tpo-sumh">Gemacht &mdash; Wiederholungen &amp; Gewichte</h3>
+      <div class="tablewrap"><table class="tp-table tpo-donetab"><thead><tr><th>&Uuml;bung</th>${wkWith.map(w => `<th class="tpo-wlink" data-sumw="${w}" title="Woche ${w} im Detail">W${w}${w === cur ? ' &#9679;' : ''}</th>`).join('')}</tr></thead>
+      <tbody>${order.map(k => `<tr><td style="border-left:4px solid ${t[k].cat.color};"><b>${esc(k)}</b>${t[k].swapped ? ' <span class="muted-inline">(getauscht)</span>' : ''}${t[k].extra ? ' <span class="muted-inline">(extra)</span>' : ''}</td>${wkWith.map(w => `<td>${(t[k].wk[w] || []).join('<br>') || '<span class="muted">–</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+      : `<p class="muted" style="margin:10px 0 0;">${esc(name || 'Diese Person')} hat noch keine S&auml;tze eingetragen.</p>`;
+  }
+  return `<div class="card tpo-sum"><details open><summary><h2 style="display:inline;">&#128202; Gesamt&uuml;bersicht &mdash; ${plan.weeks} Wochen</h2></summary>
+    <h3 class="tpo-sumh">Intensit&auml;ten im Plan</h3>
+    <div class="tpo-sumgrid">${intens || '<p class="muted">Keine &Uuml;bungen.</p>'}</div>
+    ${doneHtml}
+    ${uid ? '<p class="hint" style="margin:8px 0 0;">Kurzform: 3&times;8 &middot; 40 kg = drei S&auml;tze mit 8 Wdh. und 40 kg; 8/8/6 &middot; 40/42,5/45 kg = je Satz. Nur abgehakte S&auml;tze. Wochenkopf anklicken &rarr; diese Woche im Detail.</p>' : '<p class="hint" style="margin:8px 0 0;">Auf eine Person in der Trainings&uuml;bersicht klicken, um auch die gemachten Wiederholungen und Gewichte zu sehen.</p>'}
+  </details></div>`;
+}
+
 async function renderTpPlanDetail(profile, plan, uid, name, week) {
   const back = { label: 'Aktuelle Trainingsübersicht', go: () => renderTpOverview(profile) };
   const T = plan.title || 'Trainingsplan';
   renderShell(profile, 'trainingsplan', T, `<p class="muted">Lade&hellip;</p>`, back);
   const [vRes, lRes] = await Promise.all([
     sb.from('tp_plan_versions').select('*').eq('plan_id', plan.id).order('from_week'),
-    uid ? sb.from('tp_logs').select('week, day, completed, exercises').eq('plan_id', plan.id).eq('user_id', uid) : Promise.resolve({ data: [] }),
+    uid ? sb.from('tp_logs').select('week, day, completed, exercises, srpe, duration_min, updated_at').eq('plan_id', plan.id).eq('user_id', uid) : Promise.resolve({ data: [] }),
   ]);
   if (vRes.error) { renderShell(profile, 'trainingsplan', T, `<div class="card"><p class="error">Fehler: ${esc(vRes.error.message)}</p></div>`, back); return; }
   const versions = vRes.data || [];
@@ -403,6 +525,8 @@ async function renderTpPlanDetail(profile, plan, uid, name, week) {
     stBy[l.week + '_' + l.day] = l.completed ? 'done' : (any ? 'part' : null);
   });
   const cur = tpWeekOfDate(plan.start_date, plan.weeks) || 1;
+  const logOf = {}; (lRes.data || []).forEach(l => { logOf[l.week + '_' + l.day] = l; });
+  const summary = tpPlanSummaryHtml(plan, versions, uid, name, lRes.data || [], cur);
   const draw = (w) => {
     const content = tpContentFor(versions, w, uid);
     const isVar = !!uid && versions.some(v => v.user_ids && v.user_ids.includes(uid) && v.from_week <= w);
@@ -420,8 +544,29 @@ async function renderTpPlanDetail(profile, plan, uid, name, week) {
           html += `<div class="tpo-cat" style="--cat:${c.color}">${esc(c.label)}${pt ? `<span>${esc(pt)}</span>` : ''}</div>`;
           lastCat = it.cat;
         }
-        html += `<div class="tpo-ex" style="--cat:${c.color}"><b>${esc(tpLabel(it))}</b>${it.note ? `<div class="tpo-note">&#128204; ${esc(it.note)}</div>` : ''}</div>`;
+        // Eintrag der Person zu dieser Übung (gemacht, getauscht, weggelassen, Notiz)
+        const lg = uid ? logOf[w + '_' + d] : null;
+        const le = lg ? (lg.exercises || []).find(e => e.status !== 'extra' && tpLabel(e) === tpLabel(it) && (e.cat || it.cat) === it.cat && !e.__used) : null;
+        if (le) le.__used = true;
+        let act = '';
+        if (le) {
+          if (le.status === 'skipped') act += `<div class="tpo-act skip">&#10060; weggelassen</div>`;
+          else {
+            if (le.status === 'swapped' && le.swappedTo) act += `<div class="tpo-act swap">&#8644; getauscht gegen <b>${esc(le.swappedTo)}</b></div>`;
+            const st = c.type === 'check' ? (le.status === 'done' ? '&#10003; erledigt' : '') : tpSetsShort(le);
+            if (st) act += `<div class="tpo-act done">&#10003; ${st.replace(/^&#10003; /, '')}</div>`;
+          }
+          if ((le.athleteNote || '').trim()) act += `<div class="tpo-act note">&#128172; ${esc(le.athleteNote.trim())}</div>`;
+        }
+        html += `<div class="tpo-ex" style="--cat:${c.color}"><b>${esc(tpLabel(it))}</b>${it.note ? `<div class="tpo-note">&#128204; ${esc(it.note)}</div>` : ''}${act}</div>`;
       });
+      const lgx = uid ? logOf[w + '_' + d] : null;
+      if (lgx) {
+        (lgx.exercises || []).forEach(e => { delete e.__used; });
+        const extras = (lgx.exercises || []).filter(e => e.status === 'extra');
+        if (extras.length) html += `<div class="tpo-cat" style="--cat:${TP_EXTRA_COLOR}">Zus&auml;tzlich eingetragen</div>` + extras.map(e => `<div class="tpo-ex" style="--cat:${TP_EXTRA_COLOR}"><b>${esc(e.name)}</b>${tpSetsShort(e) ? `<div class="tpo-act done">&#10003; ${tpSetsShort(e)}</div>` : ''}${(e.athleteNote || '').trim() ? `<div class="tpo-act note">&#128172; ${esc(e.athleteNote.trim())}</div>` : ''}</div>`).join('');
+        if (lgx.srpe) html += `<div class="tpo-note" style="margin-top:8px;">sRPE ${lgx.srpe}${lgx.duration_min ? ' &times; ' + lgx.duration_min + ' min' : ''}</div>`;
+      }
       const st = uid ? stBy[w + '_' + d] : null;
       const badge = st === 'done' ? '<span class="tpo-st done">&#10003; erledigt – bleibt unver&auml;ndert</span>' : (st === 'part' ? '<span class="tpo-st part">angefangen</span>' : (uid ? '<span class="tpo-st open">offen</span>' : ''));
       return `<div class="card tpo-day">
@@ -443,9 +588,14 @@ async function renderTpPlanDetail(profile, plan, uid, name, week) {
         </div>
         <p class="hint" style="margin:8px 0 0;">&Auml;ndern &ouml;ffnet den Plan in der Trainingsplanung. Nach &bdquo;&#128242; In App ver&ouml;ffentlichen&ldquo; gilt die &Auml;nderung ab der gew&auml;hlten Woche f&uuml;r alle <b>noch nicht erledigten Einheiten</b>${uid ? ` &ndash; bei &bdquo;Nur f&uuml;r ${esc(name || 'diese Person')}&ldquo; als eigene Variante, die anderen behalten den Gruppenplan` : ''}. Erledigte Einheiten bleiben unver&auml;ndert, in angefangenen bleiben eingetragene S&auml;tze erhalten.</p>
       </div>
+      ${summary}
+      <h2 class="tpo-wkh">Woche ${w}${w === cur ? ' (aktuell)' : ''} &mdash; Einheiten im Detail</h2>
       <div class="tpo-days">${days}</div>`;
     renderShell(profile, 'trainingsplan', T, html, back);
     document.getElementById('tpoWeek').onchange = e => draw(+e.target.value);
+    appEl.querySelectorAll('[data-sumw]').forEach(el => { el.onclick = () => { draw(+el.dataset.sumw); const h = appEl.querySelector('.tpo-wkh'); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
+    const fold = appEl.querySelector('.tpo-sum details');
+    if (fold) { fold.open = localStorage.getItem('tpo_sum_open') !== '0'; fold.ontoggle = () => localStorage.setItem('tpo_sum_open', fold.open ? '1' : '0'); }
     document.getElementById('tpoBase').onclick = () => { window.location.href = 'trainingsplan.html#base=' + plan.id + (uid ? '&uid=' + uid : ''); };
     document.getElementById('tpoEditAll').onclick = () => { window.location.href = 'trainingsplan.html#edit=' + plan.id; };
     const one = document.getElementById('tpoEditOne');
