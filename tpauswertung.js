@@ -375,6 +375,7 @@ async function renderTpOverview(profile) {
   const planOf = id => (plans.find(y => y.p.id === id) || {}).p || {};
   const feedHtml = fresh.length ? `<div class="card tpo-feed">
       <div class="ath-toolbar" style="margin-bottom:6px;"><h2 style="margin:0;">&#128172; Neu von Athlet:innen <span class="tpo-new">${fresh.reduce((n, x) => n + x.ev.length, 0)}</span></h2><span class="spacer"></span>
+        <button type="button" class="secondary small-btn" id="tpoPrint" title="Alle Rückmeldungen als Liste drucken oder als PDF sichern">&#128424; Drucken</button>
         <button type="button" class="secondary small-btn" id="tpoSeenAll">&#10003; Alle als gesehen markieren</button></div>
       ${fresh.map((x, i) => `${i === 6 ? `<details class="tpo-feedmore"><summary>${fresh.length - 6} weitere anzeigen</summary>` : ''}<div class="tpo-feedrow">
         <div class="tpo-feedhead"><b>${esc(names[x.l.user_id] || 'Unbekannt')}</b> <span class="muted-inline">${esc(planOf(x.l.plan_id).title || '')} &middot; Woche ${x.l.week}, Tag ${x.l.day}${x.l.updated_at ? ' &middot; ' + new Date(x.l.updated_at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : ''}${x.l.completed ? ' &middot; &#10003; erledigt' : ''}</span>
@@ -439,6 +440,8 @@ async function renderTpOverview(profile) {
     const all = new Set(); (lRes.data || []).forEach(l => tpLogEvents(l).forEach(e => all.add(e.sig)));
     await tpSeenSave(profile, { sigs: [...seenSet].filter(s => all.has(s)), since: SEEN.since || null });
   };
+  const pb = document.getElementById('tpoPrint');
+  if (pb) pb.onclick = () => tpFeedPrint(fresh, names, planOf);
   const sa = document.getElementById('tpoSeenAll');
   if (sa) sa.onclick = async () => { sa.disabled = true; await markSeen(fresh); renderTpOverview(profile); };
   appEl.querySelectorAll('[data-feedseen]').forEach(b => { b.onclick = async () => { b.disabled = true; await markSeen([fresh[+b.dataset.feedseen]]); renderTpOverview(profile); }; });
@@ -506,6 +509,44 @@ function tpPlanSummaryHtml(plan, versions, uid, name, logs, cur) {
     ${doneHtml}
     ${uid ? '<p class="hint" style="margin:8px 0 0;">Kurzform: 3&times;8 &middot; 40 kg = drei S&auml;tze mit 8 Wdh. und 40 kg; 8/8/6 &middot; 40/42,5/45 kg = je Satz. Nur abgehakte S&auml;tze. Wochenkopf anklicken &rarr; diese Woche im Detail.</p>' : '<p class="hint" style="margin:8px 0 0;">Auf eine Person in der Trainings&uuml;bersicht klicken, um auch die gemachten Wiederholungen und Gewichte zu sehen.</p>'}
   </details></div>`;
+}
+
+// Druckansicht „Neu von Athlet:innen“: nach Person sortiert, alle Einträge (auch eingeklappte)
+function tpFeedPrint(fresh, names, planOf) {
+  const list = fresh.slice().sort((a, b) => (names[a.l.user_id] || '').localeCompare(names[b.l.user_id] || '', 'de') || a.l.week - b.l.week || a.l.day - b.l.day);
+  const n = list.reduce((k, x) => k + x.ev.length, 0);
+  let last = null;
+  const rows = list.map(x => {
+    const nm = names[x.l.user_id] || 'Unbekannt', first = nm !== last; last = nm;
+    return `<tr class="${first ? 'first' : ''}"><td class="nm">${first ? esc(nm) : ''}</td>
+      <td>${esc(planOf(x.l.plan_id).title || '')}<br><span class="m">Woche ${x.l.week}, Tag ${x.l.day}</span></td>
+      <td class="m">${x.l.updated_at ? new Date(x.l.updated_at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}${x.l.completed ? '<br>&#10003; erledigt' : ''}</td>
+      <td><ul>${x.ev.map(e => `<li class="ev-${e.kind}">${e.html}</li>`).join('')}</ul></td><td class="box"></td></tr>`;
+  }).join('');
+  const w = window.open('', '_blank');
+  if (!w) { toast('Pop-up blockiert – bitte Pop-ups erlauben.'); return; }
+  w.document.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Rückmeldungen Athlet:innen</title><style>
+    @page{ size:A4; margin:14mm 12mm; }
+    body{ font-family:-apple-system,Helvetica,Arial,sans-serif; color:#14213d; font-size:10.5pt; margin:0; }
+    .bar{ background:#0042fc; color:#fff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; border-radius:6px; }
+    .bar img{ height:34px; background:#fff; border-radius:4px; padding:2px 6px; }
+    h1{ font-size:15pt; margin:0; } .sub{ font-size:9pt; opacity:.9; }
+    table{ width:100%; border-collapse:collapse; margin-top:10px; }
+    th{ text-align:left; font-size:8.5pt; text-transform:uppercase; letter-spacing:.03em; color:#45565f; border-bottom:2px solid #0042fc; padding:4px 6px; }
+    td{ vertical-align:top; padding:6px; border-bottom:1px solid #dde3ea; }
+    tr.first td{ border-top:1.5px solid #9fb3c8; }
+    tr{ page-break-inside:avoid; }
+    table{ table-layout:fixed; } .nm{ font-weight:700; } .m{ color:#5b6b78; font-size:9pt; }
+    ul{ margin:0; padding-left:0; list-style:none; } li{ margin:1px 0; }
+    li.ev-note{ color:#7a3a05; } li.ev-skip{ color:#a11d12; } li.ev-swap{ color:#6b4500; }
+    .box{ text-align:center; } .box::after{ content:''; display:inline-block; width:11px; height:11px; border:1.2px solid #45565f; border-radius:2px; }
+    .foot{ margin-top:10px; font-size:8.5pt; color:#5b6b78; }
+  </style></head><body>
+    <div class="bar"><div><h1>R&uuml;ckmeldungen der Athlet:innen</h1><div class="sub">Getauscht, weggelassen, zus&auml;tzlich, Notizen &middot; ${n} Eintr&auml;ge &middot; Stand ${new Date().toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} Uhr</div></div><img src="${location.origin + location.pathname.replace(/[^/]*$/, '')}logo-balance-movement.png" onerror="this.remove()"></div>
+    <table><colgroup><col style="width:19%"><col style="width:17%"><col style="width:13%"><col><col style="width:11%"></colgroup><thead><tr><th>Athlet:in</th><th>Plan / Einheit</th><th>Eingetragen</th><th>R&uuml;ckmeldung</th><th>erledigt</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="foot">&#8644; getauscht &middot; &#10060; weggelassen &middot; &#10133; zus&auml;tzlich &middot; &#128172; Notiz der Athletin. K&auml;stchen zum Abhaken, wenn reagiert.</div>
+    <script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`);
+  w.document.close();
 }
 
 async function renderTpPlanDetail(profile, plan, uid, name, week) {
