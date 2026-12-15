@@ -1154,7 +1154,8 @@ function renderMyCondition(profile, x) {
     const fin = document.getElementById('cdFinish'); if (fin) fin.onclick = finish;
   };
   const finish = () => {
-    const needRpe = perm(profile, 'srpe') === 'edit';
+    // sRPE wird immer abgefragt (Pflicht) und in der Einheit gespeichert; ins Load Management nur mit sRPE-Recht
+    const needRpe = true, toLoad = perm(profile, 'srpe') === 'edit';
     const dur0 = cdSessionSec(s.content || {}).sec;
     const mins = dur0 ? Math.max(5, Math.round(dur0 / 60)) : 45;
     const host = document.createElement('div');
@@ -1175,8 +1176,8 @@ function renderMyCondition(profile, x) {
     host.querySelector('#cdfGo').onclick = async () => {
       clearTimeout(timer);
       const dur = parseInt(host.querySelector('#cdDur').value, 10) || mins;   // Dauer immer (auch ohne Session-RPE-Recht)
-      await persist(true, needRpe ? { srpe: rpe, duration_min: dur } : { duration_min: dur });
-      if (needRpe) {
+      await persist(true, { srpe: rpe, duration_min: dur });
+      if (toLoad) {
         // wie „Mein Trainingsplan“: sRPE ins Load Management als eigene Session (mehrere pro Tag)
         const date = new Date().toISOString().slice(0, 10), tag = 'Conditioning: ' + (s.title || '');
         await saveSessionLoad(x.uid, date, rpe, dur, tag);
