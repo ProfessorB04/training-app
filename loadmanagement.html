@@ -422,13 +422,24 @@
   .clock-icon{ width:22px; height:26px; }
 
   /* Auch am Bildschirm sichtbar — die Vorschau soll genauso aussehen wie der Ausdruck/das Word-Dokument. */
+  /* lmCoachExport20261214 */
+  #steerAutoInsight, #steerNoteInput{ font-size:1rem; line-height:1.45; text-align:justify; }
+  .lm-print-note{ display:none; }
+  @media print{
+    #steerNoteBox textarea, #steerNoteBox label{ display:none !important; }
+    .lm-print-note{ display:block !important; font-size:12pt; line-height:1.35; text-align:justify; }
+    .lm-print-note p{ margin:0 0 5pt; }
+    #steerNoteBox::before{ content:"Empfehlung / Hinweise für den Coach"; display:block; font-weight:700; font-size:12pt; color:#0b5394; margin:12px 0 6px; }
+    .print-header{ margin:-12mm -12mm 10px -12mm !important; }
+    #steeringPrintArea{ font-size:.9rem !important; }
+  }
   .print-header{ display:flex; align-items:center; gap:14px; background:var(--astro-orange); color:#fff; padding:12px 18px; border-radius:var(--radius); margin-bottom:14px; }
   .print-header img{ height:40px; width:auto; display:block; background:#fff; border-radius:6px; padding:3px; }
   .print-header .ph-title{ font-weight:800; font-size:1.35rem; text-transform:uppercase; letter-spacing:.03em; line-height:1.1; }
   .print-header .ph-sub{ font-size:.8rem; font-weight:600; opacity:.95; margin-top:1px; }
   .print-header .ph-week{ font-size:.78rem; opacity:.9; margin-top:3px; }
   @media print{
-    @page{ size: landscape; margin:10mm; }
+    @page{ size: A4 portrait; margin:12mm; }
     html, body{ height:auto; }
     /* Hintergrundfarben (Kopfzeile, Tabellenschattierung) werden von Chrome im Druck sonst
        standardmäßig unterdrückt — ohne das hier bleibt der orangene Balken/die Zellfarben weiß. */
@@ -696,12 +707,15 @@
           <button type="button" class="link" id="steerAutoReset">&#8635; automatisch neu erzeugen</button>
         </div>
         <textarea id="steerAutoInsight" class="steer-auto-area"></textarea>
+        <div id="steerPrintNote" class="lm-print-note"></div>
         <div id="steerNoteManual">
           <textarea id="steerNoteInput" placeholder="Erg&auml;nzende Hinweise, abweichende Vorgaben, Einzelf&auml;lle&hellip;"></textarea>
         </div>
       </div>
 
-      <div class="steer-week-label" style="margin-top:16px;">Team-&Uuml;bersicht &middot; Bezugswoche &amp; 8-Wochen-Trend</div>
+    </div>
+    <div class="no-print lm-steer-teamov">
+      <div class="steer-week-label" style="margin-top:16px;">Team-&Uuml;bersicht &middot; Bezugswoche &amp; 8-Wochen-Trend &mdash; nur im Tool, nicht im Coach-Export</div>
       <div id="steerTeamOverview"></div>
     </div>
 
@@ -2019,6 +2033,15 @@
       "<td style='padding:3px 8px;font-size:9pt;border:1px solid #ccc;'>" + esc(rangeText) + "</td></tr>";
   }
 
+  function lmCoachLines(sw){
+    var t = (effectiveAutoText(sw) || "") + "\n" + (sw.note || "");
+    return t.split(/\n+/).map(function(x){ return x.trim(); }).filter(Boolean);
+  }
+  function lmFillPrintNote(){
+    var box = document.getElementById("steerPrintNote"); if (!box) return;
+    box.innerHTML = lmCoachLines(getSteeringWeek()).map(function(t){ return "<p>" + esc(t) + "</p>"; }).join("");
+  }
+  window.addEventListener("beforeprint", function(){ try { lmFillPrintNote(); } catch(e){} });
   function exportSteeringWord(){
     var sw = getSteeringWeek();
     var weekTxt = weekKeyLabel(state.steeringWeek) + " (" + fmtDate(state.steeringWeek) + " – " + fmtDate(addDays(state.steeringWeek,6)) + ")";
@@ -2026,7 +2049,7 @@
     var html = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>";
     html += "<head><meta charset='utf-8'><title>Load-Management Wochensteuerung</title>";
     html += "<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom>" +
-            "<w:PageSetup><w:PageSize w:Orient='Landscape'/></w:PageSetup></w:WordDocument></xml><![endif]-->";
+            "</w:WordDocument></xml><![endif]-->";
     html += "<style>body{font-family:Calibri,Arial,sans-serif;font-size:10pt;color:#1a1a1a;} table{border-collapse:collapse;} h2{color:" + LM_L.blue + ";font-size:12pt;}</style></head><body>";
 
     html += "<table style='width:100%;border:none;margin-bottom:10px;'><tr>" +
@@ -2061,19 +2084,17 @@
     [2,1,0].forEach(function(lvl){ html += wordLegendRow(lvl, ICON_BATT[lvl], state.steeringLegend.int[lvl]); });
     html += "</table></td></tr></table>";
 
-    html += "<h2 style='margin-top:14px;'>Team-&Uuml;bersicht</h2>";
-    html += steerTeamOverviewHtml("word");
+    // lmCoachExport20261214: Team-Übersicht nicht im Coach-Export (nur im Tool)
 
     // Automatischer (ggf. manuell bearbeiteter) Analyse-Text + manuelle Coach-Notiz unter EINER Überschrift.
     html += "<h2 style='margin-top:14px;'>Empfehlung / Hinweise f&uuml;r den Coach</h2>";
-    html += "<p style='font-size:9pt;margin:0;'>" + esc(effectiveAutoText(sw)).replace(/\n/g,"<br>") + "</p>";
-    if ((sw.note||"").trim()){
-      html += "<p style='margin-top:6px;font-size:9pt;'>" + esc(sw.note).replace(/\n/g,"<br>") + "</p>";
-    }
+    lmCoachLines(sw).forEach(function(t){
+      html += "<p style='font-size:12pt;text-align:justify;margin:0 0 5pt 0;line-height:1.3;'>" + esc(t) + "</p>";
+    });
 
     // Bewusst KEINE Einzelempfehlung je Spielerin im Coach-Export — die lebt nur im Tool
     // (Bereich „Einzelempfehlung je Spielerin", außerhalb des Druck-/Export-Bereichs).
-    html += "<p style='margin-top:10px;font-size:7.5pt;color:#888888;'>Automatisierter Team-Vorschlag auf Basis von Load- &amp; Wellness-Monitoring (Session-RPE, ACWR, Monotony, Wellness-Trend) sowie Spieltag-N&auml;he &mdash; ersetzt nicht die Einsch&auml;tzung des Trainerteams. Details &amp; Quellen siehe Methodik im Load-Management-Tool.</p>";
+    // Hinweis-Fußtext entfällt im Coach-Export
     html += "</body></html>";
 
     var blob = new Blob(["﻿" + html], { type: "application/msword" });
@@ -2603,7 +2624,7 @@
     setSteeringWeek(addDays(state.currentWeek, 7));
   });
 
-  document.getElementById("printSteeringBtn").addEventListener("click", function(){ window.print(); });
+  document.getElementById("printSteeringBtn").addEventListener("click", function(){ try { lmFillPrintNote(); } catch(e){} window.print(); });
   document.getElementById("wordSteeringBtn").addEventListener("click", exportSteeringWord);
   document.getElementById("autoPlanBtn").addEventListener("click", function(){
     var sw = getSteeringWeek();
