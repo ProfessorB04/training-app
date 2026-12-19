@@ -41,19 +41,34 @@ const CD_MOD_DEFAULT = [
   { de: 'Seilspringen', en: 'Jump rope' }, { de: 'Sonstiges', en: 'Other' },
 ];
 let CD_MODS = CD_MOD_DEFAULT.slice();
+// Speicher für Listen (Sportarten, Methoden, Übungsbibliothek): BM = Supabase tp_builder_store, Sportschule (sb-shim) = Tool-Speicher „trainingsplan“
+const CD_SHIM = () => typeof sb !== 'undefined' && typeof sb.api === 'function' && typeof sb.storeSet === 'function';   // sb ist „const“ in app.js, nicht window.sb
+async function cdStoreGet(key) {
+  if (CD_SHIM()) {
+    const d = await sb.api('store_get', { tool: 'trainingsplan', prefix: key });
+    if (!d || !d.ok) return { data: null, error: { message: (d && d.error) || 'Server nicht erreichbar' } };
+    const v = d.data && d.data[key];
+    return { data: v ? { data: JSON.parse(v.value) } : null, error: null };
+  }
+  return sb.from('tp_builder_store').select('data').eq('key', key).maybeSingle();
+}
+async function cdStorePut(key, data) {
+  if (CD_SHIM()) { const d = await sb.storeSet('trainingsplan', { [key]: JSON.stringify(data) }); return { error: d && d.ok ? null : { message: (d && d.error) || 'Speichern fehlgeschlagen' } }; }
+  const { data: { user } } = await sb.auth.getUser();
+  return sb.from('tp_builder_store').upsert({ key, data, updated_at: new Date().toISOString(), updated_by: user.id });
+}
 let CD_MODS_LOADED = false;
 async function cdLoadModalities(force) {
   if (CD_MODS_LOADED && !force) return CD_MODS;
   try {
-    const r = await sb.from('tp_builder_store').select('data').eq('key', 'cd_modalities').maybeSingle();
+    const r = await cdStoreGet('cd_modalities');
     if (!r.error && r.data && r.data.data && Array.isArray(r.data.data.items) && r.data.data.items.length) CD_MODS = r.data.data.items;
     CD_MODS_LOADED = true;
   } catch (e) {}
   return CD_MODS;
 }
 async function cdSaveModalities(items) {
-  const { data: { user } } = await sb.auth.getUser();
-  const r = await sb.from('tp_builder_store').upsert({ key: 'cd_modalities', data: { items }, updated_at: new Date().toISOString(), updated_by: user.id });
+  const r = await cdStorePut('cd_modalities', { items });
   if (!r.error) CD_MODS = items;
   return r;
 }
@@ -107,15 +122,14 @@ function cdSetMethods(items) { CD_METHOD_LIST = items; CD_METHOD = Object.fromEn
 async function cdLoadMethods(force) {
   if (CD_METHODS_LOADED && !force) return CD_METHOD_LIST;
   try {
-    const r = await sb.from('tp_builder_store').select('data').eq('key', 'cd_methods').maybeSingle();
+    const r = await cdStoreGet('cd_methods');
     if (!r.error && r.data && r.data.data && Array.isArray(r.data.data.items) && r.data.data.items.length) cdSetMethods(r.data.data.items);
     CD_METHODS_LOADED = true;
   } catch (e) {}
   return CD_METHOD_LIST;
 }
 async function cdSaveMethods(items) {
-  const { data: { user } } = await sb.auth.getUser();
-  const r = await sb.from('tp_builder_store').upsert({ key: 'cd_methods', data: { items }, updated_at: new Date().toISOString(), updated_by: user.id });
+  const r = await cdStorePut('cd_methods', { items });
   if (!r.error) cdSetMethods(items);
   return r;
 }
@@ -479,15 +493,18 @@ async function renderCdValues(profile) {
   const iftIdx = new Map();
   let iftCloud = null;
   try {
-    const tr = await sb.from('tool_records').select('rid, data, deleted').eq('tool', 'ift');
+    const tr = CD_SHIM() ? { data: [] } : await sb.from('tool_records').select('rid, data, deleted').eq('tool', 'ift');
     if (!tr.error && (tr.data || []).length) {
       iftCloud = { athletes: [], sessions: [] };
       tr.data.forEach(r => { if (r.deleted) return; const k = String(r.rid).split(':')[0]; const rec = r.data && r.data.rec; if (!rec) return;
         if (k === 'athletes') iftCloud.athletes.push(rec); else if (k === 'sessions') iftCloud.sessions.push(rec); });
     }
   } catch (e) {}
+  if (!iftCloud && CD_SHIM()) {   // Sportschule: 30-15-IFT-Daten liegen im Tool-Speicher „ift“
+    try { const d = await sb.api('store_get', { tool: 'ift', prefix: 'ift3015_data_v1' }); const v = d && d.ok && d.data && d.data.ift3015_data_v1; if (v) iftCloud = JSON.parse(v.value); } catch (e) {}
+  }
   try {
-    const d = iftCloud && iftCloud.athletes.length ? iftCloud : JSON.parse(localStorage.getItem('ift3015_data_v1'));
+    const d = iftCloud && iftCloud.athletes && iftCloud.athletes.length ? iftCloud : JSON.parse(localStorage.getItem('ift3015_data_v1'));
     if (d && Array.isArray(d.athletes)) {
       const latest = {};
       (d.sessions || []).slice().sort((x, y) => (x.date || '').localeCompare(y.date || '')).forEach(se => (se.results || []).forEach(r => { if (r.vift) latest[r.athleteId] = { vift: r.vift, date: se.date }; }));
@@ -600,7 +617,7 @@ async function renderCdEditor(profile, session, ctx) {
   let dirty = !!(session && session._tpl);   // Kopie einer Vorlage: noch ungespeichert
   const [mgmt, lib, asg, prof, pss] = await Promise.all([
     loadAthleteData().catch(() => null).then(async x => { await Promise.all([cdLoadModalities(), cdLoadMethods()]); return x; }),
-    sb.from('tp_builder_store').select('data').eq('key', 'tp_builder_db_v2').maybeSingle(),
+    cdStoreGet('tp_builder_db_v2'),
     S.id ? sb.from('cd_assignments').select('user_id, active').eq('session_id', S.id) : Promise.resolve({ data: [] }),
     sb.from('profiles').select('id, name, role, permissions').eq('role', 'athlete').order('name'),
     ctx ? sb.from('cd_sessions').select('*').eq('plan_id', ctx.plan.id) : Promise.resolve({ data: [] }),
@@ -1180,7 +1197,7 @@ function renderMyCondition(profile, x) {
       clearTimeout(timer);
       const dur = parseInt(host.querySelector('#cdDur').value, 10) || mins;   // Dauer immer (auch ohne Session-RPE-Recht)
       await persist(true, { srpe: rpe, duration_min: dur });
-      if (toLoad) {
+      if (toLoad && typeof saveSessionLoad === 'function') {
         // wie „Mein Trainingsplan“: sRPE ins Load Management als eigene Session (mehrere pro Tag)
         const date = new Date().toISOString().slice(0, 10), tag = 'Conditioning: ' + (s.title || '');
         await saveSessionLoad(x.uid, date, rpe, dur, tag);
