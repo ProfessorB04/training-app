@@ -1061,7 +1061,7 @@ function cdMyListHtml(list) {
     const thisW = weekList(cw), doneW = thisW.filter(x => x.log && x.log.completed).length;
     const others = Array.from({ length: pl.weeks }, (_, i) => i + 1).filter(w => w !== cw && weekList(w).length);
     return `<div class="card"><h2>&#128197; ${esc(pl.title || 'Conditioning')}</h2>
-      ${pl.note ? `<p class="hint" style="margin-top:-6px;">${esc(pl.note)}</p>` : ''}
+      ${pl.note ? `<div class="mp-planinfo">&#8505;&#65039; <span>${esc(pl.note).replace(/\n/g, '<br>')}</span></div>` : ''}
       <div class="cd-weekhead">${L('Diese Woche', 'This week')}: ${L('Woche', 'Week')} ${cw} ${L('von', 'of')} ${pl.weeks} <span class="muted-inline">&middot; ${doneW}/${thisW.length} ${L('erledigt', 'done')} &middot; ${L('Reihenfolge frei', 'any order')}</span></div>
       <div class="cd-mylist">${thisW.map(pItem).join('') || `<p class="muted">${L('Keine Einheiten in dieser Woche.', 'No sessions this week.')}</p>`}</div>
       ${others.length ? `<details style="margin-top:10px;"><summary class="hint" style="cursor:pointer;">${L('Alle Wochen', 'All weeks')}</summary>${others.map(w => `<div class="cd-weekhead small">${L('Woche', 'Week')} ${w}</div><div class="cd-mylist">${weekList(w).map(pItem).join('')}</div>`).join('')}</details>` : ''}
@@ -1124,8 +1124,8 @@ function renderMyCondition(profile, x) {
           ${b.note ? `<div class="tpo-note">&#128204; ${esc(b.note)}</div>` : ''}
           <div class="cd-mylog">
             <label class="mp-check"><input type="checkbox" data-b="${b.id}" data-f="done" ${d.done ? 'checked' : ''} ${canEdit ? '' : 'disabled'}> ${L('erledigt', 'done')}</label>
-            <input type="text" inputmode="numeric" data-b="${b.id}" data-f="hr" value="${esc(d.hr || '')}" placeholder="${L('&Oslash; Puls', 'avg HR')}" ${canEdit ? '' : 'disabled'}>
-            <input type="text" inputmode="numeric" data-b="${b.id}" data-f="dist" value="${esc(d.dist || '')}" placeholder="${L('Meter', 'metres')}" ${canEdit ? '' : 'disabled'}>
+            ${b.phase === 'warmup' || b.phase === 'cooldown' ? '' : `<input type="text" inputmode="numeric" data-b="${b.id}" data-f="hr" value="${esc(d.hr || '')}" placeholder="${L('&Oslash; Puls', 'avg HR')}" ${canEdit ? '' : 'disabled'}>
+            <input type="text" inputmode="numeric" data-b="${b.id}" data-f="dist" value="${esc(d.dist || '')}" placeholder="${L('Meter', 'metres')}" ${canEdit ? '' : 'disabled'}>`}
             <input type="text" data-b="${b.id}" data-f="note" value="${esc(d.note || '')}" placeholder="${L('Notiz', 'Note')}" ${canEdit ? '' : 'disabled'}>
           </div>
         </div>`;
@@ -1140,6 +1140,7 @@ function renderMyCondition(profile, x) {
         ${s.content && s.content.forName ? `<div class="muted-inline">${L('f&uuml;r', 'for')} ${esc(s.content.forName)}</div>` : ''}
         <div class="muted-inline">${dur.sec ? '&asymp; ' + Math.round(dur.sec / 60) + ' min' : ''}${x.log && x.log.completed ? ' &middot; ' + L('abgeschlossen', 'completed') : ''}</div></div>
       </div>
+      ${x.plan && x.plan.note ? `<div class="card mp-planinfo">&#8505;&#65039; <span>${esc(x.plan.note).replace(/\n/g, '<br>')}</span></div>` : ''}
       ${s.content && s.content.note ? `<div class="card mp-info">&#128221; ${esc(s.content.note)}</div>` : ''}
       ${!p.vift && !p.hr_max ? `<p class="hint">${p.age ? L('Deine Pulswerte sind aus dem Alter gesch&auml;tzt', 'Your heart-rate values are estimated from your age') : L('Ohne Testwerte gelten Richtwerte nach Anstrengung (Borg-Skala 1&ndash;10) und Sprechtest', 'Without test data, guide values based on effort (Borg scale 1&ndash;10) and the talk test apply')} &ndash; ${L('genauer wird es mit deinem 30-15-IFT-Ergebnis und gemessener HFmax.', 'your 30-15 IFT result and a measured HRmax make it more precise.')}</p>` : ''}
       ${html}
@@ -1166,7 +1167,7 @@ function renderMyCondition(profile, x) {
       ${needRpe ? `<p class="hint" style="margin-top:0;">${L('Wie anstrengend war die Einheit insgesamt? (1 = sehr leicht &hellip; 10 = maximal)', 'How hard was the session overall? (1 = very easy &hellip; 10 = maximal)')}</p>
       <div class="mp-rpe">${Array.from({ length: 10 }, (_, k) => `<button type="button" class="secondary" data-rpe="${k + 1}">${k + 1}</button>`).join('')}</div>` : ''}
       <label class="wq-date" style="margin-top:12px;">${L('Dauer (Minuten)', 'Duration (minutes)')}<input type="number" inputmode="numeric" id="cdDur" min="1" max="300" value="${x.log && x.log.duration_min ? x.log.duration_min : ''}" placeholder="${mins}"></label>
-      <p class="hint" style="margin:6px 0 0;">${L('&Oslash; Puls bitte je Block in der Einheit eintragen (Uhr/Brustgurt).', 'Please enter avg HR per block in the session (watch/chest strap).')}</p>
+      <p class="hint" style="margin:6px 0 0;">${L('&Oslash; Puls bitte je Hauptteil-Block in der Einheit eintragen (Uhr/Brustgurt).', 'Please enter avg HR per main-set block in the session (watch/chest strap).')}</p>
       <div class="modal-actions"><span class="spacer"></span><button type="button" class="secondary" id="cdfX">${L('Zur&uuml;ck', 'Back')}</button><button type="button" id="cdfGo" ${needRpe && !(x.log && x.log.srpe) ? 'disabled' : ''}>${L('Speichern', 'Save')}</button></div>
     </div></div>`;
     document.body.appendChild(host);
@@ -1603,7 +1604,7 @@ async function renderCdPlan(profile, planId, opts) {
           <label>${L('Start (optional)', 'Start (optional)')}<input type="date" id="cpStart" value="${P.start_date || ''}"></label>
           <label>${L('Wochen', 'Weeks')}<input type="number" id="cpWeeks" min="1" max="26" value="${P.weeks}"></label>
           <label>${L('Tage pro Woche', 'Days per week')}<input type="number" id="cpPer" min="1" max="7" value="${P.per_week}"></label>
-          <label class="w2">${L('Hinweis', 'Note')}<input type="text" id="cpNote" value="${esc(P.note || '')}" placeholder="${L('z. B. Reihenfolge der Einheiten innerhalb der Woche frei, mind. 1 Tag Pause dazwischen', 'e.g. any order within the week, at least 1 rest day in between')}"></label>
+          <label class="w2" style="grid-column:1/-1;">${L('Info f&uuml;r die Athlet:innen (steht in der App oben im Plan)', 'Info for athletes (shown at the top of the plan in the app)')}<textarea id="cpNote" rows="2" placeholder="${L('z. B. Die Wochentage sind egal &ndash; mind. 1 Tag Pause dazwischen. Steigere dich jede Woche ein wenig.', 'e.g. Any days of the week &ndash; at least 1 rest day in between. Push a little more every week.')}">${esc(P.note || '')}</textarea></label>
         </div>
         <div class="cd-savebar" style="position:static;background:none;padding:12px 0 0;">
           ${P.id ? `<span class="hint" style="margin:0 auto 0 0;align-self:center;">${(P.members || []).length ? L('Ver&ouml;ffentlicht f&uuml;r ', 'Published for ') + P.members.length + ' &middot; ' + L('aktuelle Woche ', 'current week ') + cw : L('Noch nicht ver&ouml;ffentlicht', 'Not published yet')}</span>` : ''}

@@ -123,6 +123,8 @@ async function tpLoadMine() {
 
 // ---------- Frühere Pläne (nur ansehen) ----------
 // Name, den Athlet:innen sehen: „Name in der App“ (content.appTitle) – sonst der interne Plantitel
+// allgemeine Info zum Plan (content.appInfo), z. B. „Wochentage egal, jede Woche steigern“
+function tpAppInfoHtml(content) { const t = ((content && content.appInfo) || '').trim(); return t ? `<div class="card mp-planinfo">&#8505;&#65039; <span>${esc(t).replace(/\n/g, '<br>')}</span></div>` : ''; }
 function tpAppTitle(plan, content) { return ((content && content.appTitle) || '').trim() || (plan && plan.title) || 'Trainingsplan'; }
 
 async function tpLoadPast(D) {
@@ -223,7 +225,9 @@ async function renderMyPlan(profile) {
   };
   const grid = Array.from({ length: P.weeks }, (_, i) => i + 1).map(w => `
       <div class="mp-week"><div class="mp-wlabel">Woche ${w}</div>${Array.from({ length: P.days }, (_, j) => cell(w, j + 1)).join('')}</div>`).join('');
+  const INFO = tpAppInfoHtml(tpContentFor(D.versions, Math.max(1, Math.min(next ? next.w : (tpWeekOfDate(P.start_date, P.weeks) || 1), P.weeks)), D.user.id));
   const content = `
+    ${INFO}
     ${next ? `
     <div class="card mp-next" style="--lay-main:${tpLayoutOf(P, tpContentFor(D.versions, next.w, D.user.id)).main};--lay-accent:${tpLayoutOf(P, tpContentFor(D.versions, next.w, D.user.id)).accent};">
       <div><div class="mp-kicker">Als N&auml;chstes dran</div>
@@ -429,6 +433,7 @@ function renderMySession(profile, D, week, day) {
         <div><div class="mp-kicker">${esc(tpAppTitle(P, content0))}</div><div class="mp-big">Woche ${week} &middot; Tag ${day}</div>
         <div class="muted-inline">${doneCnt} von ${exs.length} &Uuml;bungen begonnen${existing && existing.completed ? ' &middot; abgeschlossen' : ''}</div></div>
       </div>
+      ${tpAppInfoHtml(content0)}
       ${prep ? `<div class="card mp-info">&#128221; ${esc(prep)}</div>` : ''}
       ${exs.map(exCard).join('')}
       ${canEdit ? `<button type="button" class="secondary" id="mpAddEx" style="width:100%;margin-bottom:14px;">+ &Uuml;bung hinzuf&uuml;gen (extra gemacht)</button>` : ''}

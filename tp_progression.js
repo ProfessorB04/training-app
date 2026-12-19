@@ -373,7 +373,7 @@
     const base = /\(Folgeplan\)$/.test(p.title || '') ? p.title : (p.title || 'Plan') + ' (Folgeplan)';
     state = Object.assign(defaultState(), JSON.parse(JSON.stringify({ plan: c.plan || {}, prescription: c.prescription, cooldown: c.cooldown || {},
       prepNote: c.prepNote || {}, lang: c.lang || 'de', days: parseInt(c.days, 10) || p.days || 3, weeks: p.weeks || 4, title: base,
-      team: p.team || c.team || '', layout: c.layout || (typeof LAYOUTS !== 'undefined' ? LAYOUTS[0].key : ''), start, rotate: c.rotate != null ? !!c.rotate : !!p.rotate })));
+      team: p.team || c.team || '', layout: c.layout || (typeof LAYOUTS !== 'undefined' ? LAYOUTS[0].key : ''), start, rotate: c.rotate != null ? !!c.rotate : !!p.rotate, appInfo: c.appInfo || '' })));
     if(!state.prescription && typeof DEFAULT_PRESCRIPTION !== 'undefined') state.prescription = JSON.parse(JSON.stringify(DEFAULT_PRESCRIPTION));
     state.publishedPlanId = ''; state.editingFromApp = false; state.editTargetUid = ''; state.editTargetName = '';
     state.progRef = { planId, uid: uid || (fertig.length ? '__done' : '') };

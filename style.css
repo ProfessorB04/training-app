@@ -863,3 +863,6 @@ td.lm-man sup{ font-size:.65em; margin-left:2px; }
 .tpo-feedhead .small-btn{ width:auto; }
 .tpo-feed .tp-ul{ margin:4px 0 0; }
 .tpo-feedmore summary{ cursor:pointer; color:var(--brand-dark); font-weight:600; padding:6px 0; }
+/* Allgemeine Plan-Info für Athlet:innen (Kraft content.appInfo, Conditioning cd_plans.note), 2026-12-19 */
+.mp-planinfo{ display:flex; gap:10px; align-items:flex-start; background:#eef6ff; border:1.5px solid #a1d7ff; border-radius:12px; padding:12px 14px; font-size:.95rem; line-height:1.45; color:var(--ink); margin-bottom:12px; }
+.mp-planinfo > span{ flex:1; }

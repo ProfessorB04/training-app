@@ -353,6 +353,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       </div>
       <div class="field"><label>Interner Name / Block</label><input type="text" id="cfgTitle" placeholder="z. B. Astroladies U18 – Block 2"></div>
       <div class="field"><label>Name in der App (sehen die Athlet:innen)</label><input type="text" id="cfgAppTitle" placeholder="leer = interner Name, z. B. Kraft – Block 2"></div>
+      <div class="field" style="grid-column:1/-1;"><label>Info f&uuml;r die Athlet:innen (steht in der App oben im Plan)</label><textarea id="cfgAppInfo" rows="2" placeholder="z. B. Die Wochentage sind egal &ndash; mind. 1 Tag Pause zwischen zwei Einheiten. Steigere das Gewicht jede Woche leicht."></textarea></div>
       <div class="field"><label>Tage / Woche</label>
         <div class="stepper">
           <button type="button" data-step="days" data-dir="-1" aria-label="weniger">−</button>
@@ -1212,6 +1213,7 @@ function syncConfigInputs(){
   renderGroupOptions();
   cfgTitle.value = state.title;
   { const e = document.getElementById('cfgAppTitle'); if(e) e.value = state.appTitle || ''; }
+  { const e = document.getElementById('cfgAppInfo'); if(e) e.value = state.appInfo || ''; }
   cfgDays.value = state.days; cfgWeeks.value = state.weeks; cfgStart.value = state.start;
   renderLayoutOptions(); cfgLayout.value = state.layout || LAYOUTS[0].key;
   cfgNameOrder.value = state.nameOrder || "first";
@@ -1258,6 +1260,8 @@ cfgTeamDel.addEventListener('click', ()=>{
 cfgTitle.addEventListener('input', ()=>{ state.title = cfgTitle.value; saveState(true); });
 // „Name in der App“ (content.appTitle): sehen die Athlet:innen, darf bei mehreren Plänen gleich sein
 document.getElementById('cfgAppTitle').addEventListener('input', e=>{ state.appTitle = e.target.value; saveState(true); });
+// „Info für die Athlet:innen“ (content.appInfo): allgemeiner Hinweis zur Durchführung, oben in „Mein Trainingsplan“
+document.getElementById('cfgAppInfo').addEventListener('input', e=>{ state.appInfo = e.target.value; saveState(true); });
 cfgStart.addEventListener('input', ()=>{ state.start = cfgStart.value; saveState(true); });
 cfgLayout.addEventListener('change', ()=>{ state.layout = cfgLayout.value; saveState(true); });
 cfgAthlete.addEventListener('change', ()=>{ state.athleteIdx = cfgAthlete.value; saveState(true); renderAthletePlanOptions(); });
@@ -2556,7 +2560,7 @@ async function openPublishDialog(){
     }
     if(p && normT(p.title) !== normT(state.title) && !confirm('Achtung: Der geöffnete Plan „' + (state.title || 'ohne Titel') + '“ wird in den laufenden Plan „' + (p.title || 'Ohne Titel') + '“ geschrieben.\n\nWirklich den bestehenden Plan ändern? (Abbrechen → oben „Als neuen Plan veröffentlichen“ wählen)')) return;
     const content = JSON.parse(JSON.stringify({ plan: state.plan, prescription: state.prescription, cooldown: state.cooldown,
-      prepNote: state.prepNote, lang: state.lang, days: state.days, weeks: state.weeks, title: state.title, team: state.team, layout: state.layout, startAfterPrev: !!state.startAfterPrev, appTitle: (state.appTitle || '').trim() }));
+      prepNote: state.prepNote, lang: state.lang, days: state.days, weeks: state.weeks, title: state.title, team: state.team, layout: state.layout, startAfterPrev: !!state.startAfterPrev, appTitle: (state.appTitle || '').trim(), appInfo: (state.appInfo || '').trim() }));
     const btn = box.querySelector('#pubGo'); btn.disabled = true; btn.textContent = 'Veröffentliche …';
     try{
       const { data: { user } } = await sb.auth.getUser();
@@ -2722,7 +2726,7 @@ async function openAppTargetsDialog(){
   const c = ver.content || {};
   state = Object.assign(defaultState(), JSON.parse(JSON.stringify({ plan: c.plan || {}, prescription: c.prescription, cooldown: c.cooldown || {},
     prepNote: c.prepNote || {}, lang: c.lang || 'de', days: p.data.days, weeks: p.data.weeks, title: p.data.title || c.title || '',
-    team: p.data.team || c.team || '', layout: c.layout || LAYOUTS[0].key, start: p.data.start_date || '', appTitle: c.appTitle || '' })));
+    team: p.data.team || c.team || '', layout: c.layout || LAYOUTS[0].key, start: p.data.start_date || '', appTitle: c.appTitle || '', appInfo: c.appInfo || '' })));
   if(!state.prescription) state.prescription = JSON.parse(JSON.stringify(DEFAULT_PRESCRIPTION));
   state.publishedPlanId = p.data.id; state.editingFromApp = true; state.editTargetUid = uid; state.editTargetName = whoName;
   ensurePrescription(); state.activeDay = 1;
@@ -3035,9 +3039,9 @@ if(window.__tpSeedInfo){
 <script src="app-rail.js?v=20261202a"></script>
 <script src="idle-logout.js?v=20260926a"></script>
 <script src="tp_status.js?v=20261121e"></script>
-<script src="tp_progression.js?v=20261121c"></script>
+<script src="tp_progression.js?v=20261219b"></script>
 <script src="tp_board.js?v=20261121c"></script>
-<script src="tp_base.js?v=20261125a"></script>
+<script src="tp_base.js?v=20261219b"></script>
 <script src="tp_katalog.js?v=20261202c"></script>
 <script>
 /* Trainings-App: Anbindung Athletenverwaltung */
@@ -3308,7 +3312,7 @@ if(window.__tpSeedInfo){
       if(!confirm('Woche ' + week + ' von „' + (p.title || 'Ohne Titel') + '“' + (e.name ? ' (' + e.name + ')' : '') + ' als Vorlage in die Planung laden?\nDer aktuell geöffnete Entwurf wird dabei ersetzt.')) return;
       const c = content;
       tpApplyLoadedState({ plan: c.plan || {}, prescription: c.prescription || JSON.parse(JSON.stringify(DEFAULT_PRESCRIPTION)), cooldown: c.cooldown || {}, prepNote: c.prepNote || {},
-        lang: c.lang || 'de', layout: c.layout || LAYOUTS[0].key, days: p.days, weeks: p.weeks, title: p.title || '', team: p.team || '', start: '', appTitle: c.appTitle || '' },
+        lang: c.lang || 'de', layout: c.layout || LAYOUTS[0].key, days: p.days, weeks: p.weeks, title: p.title || '', team: p.team || '', start: '', appTitle: c.appTitle || '', appInfo: c.appInfo || '' },
         { savedPlanId: null, savedPlanName: null, publishedPlanId: null, editingFromApp: false, athleteIdx: state.athleteIdx });
       show('plan'); toast('Als Vorlage geladen – Startdatum setzen und anpassen');
     };

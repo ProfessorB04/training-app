@@ -32,8 +32,8 @@
     const names = us => [...new Set(us)].map(u => name[u]).filter(Boolean).sort((x, y) => x.localeCompare(y, 'de'));
     const newest = list => list.slice().sort((x, y) => y.from_week - x.from_week || y.id - x.id)[0];
     const fromContent = (c, p) => ({ plan: c.plan || {}, prescription: c.prescription, cooldown: c.cooldown || {}, prepNote: c.prepNote || {}, lang: c.lang || 'de',
-      days: parseInt(c.days, 10) || p.days || 3, weeks: p.weeks || 4, rotate: c.rotate != null ? !!c.rotate : !!p.rotate, layout: c.layout, title: p.title || c.title || '', team: p.team || c.team || '' });
-    const fromState = (s, t) => ({ plan: s.plan || {}, prescription: s.prescription, cooldown: s.cooldown || {}, prepNote: s.prepNote || {}, lang: s.lang || 'de', days: s.days, weeks: s.weeks, rotate: !!s.rotate, layout: s.layout, title: t, team: s.team || '' });
+      days: parseInt(c.days, 10) || p.days || 3, weeks: p.weeks || 4, rotate: c.rotate != null ? !!c.rotate : !!p.rotate, layout: c.layout, title: p.title || c.title || '', team: p.team || c.team || '', appInfo: c.appInfo || '' });
+    const fromState = (s, t) => ({ plan: s.plan || {}, prescription: s.prescription, cooldown: s.cooldown || {}, prepNote: s.prepNote || {}, lang: s.lang || 'de', days: s.days, weeks: s.weeks, rotate: !!s.rotate, layout: s.layout, title: t, team: s.team || '', appInfo: s.appInfo || '' });
     const rows = [];
     pl.forEach(p => {
       const mine = vs.filter(v => v.plan_id === p.id); if(!mine.length) return;
