@@ -235,6 +235,8 @@ function cdIntText(b) {
   return s;
 }
 // ---------- Wissenschaftliche Standards / Rückfallwerte, wenn keine Messwerte vorliegen ----------
+// Einheiten im Auswahlfeld eindeutig benennen (Wert bleibt s/min/m)
+function cdUnitName(u) { return ({ s: L('Sek.', 'sec'), min: L('Min.', 'min'), m: L('Meter', 'metres') })[u] || u; }
 // HFmax geschätzt nach Tanaka et al. 2001: 208 − 0,7 × Alter (Streuung ca. ± 10 Schläge; gemessene HFmax ist immer besser)
 function cdAge(birthdate) { if (!birthdate) return null; const b = new Date(birthdate + 'T00:00:00'), n = new Date(); let a = n.getFullYear() - b.getFullYear(); if (n < new Date(n.getFullYear(), b.getMonth(), b.getDate())) a--; return a > 5 && a < 100 ? a : null; }
 function cdHrMaxEst(age) { return age ? Math.round(208 - 0.7 * age) : null; }
@@ -624,7 +626,7 @@ async function renderCdEditor(profile, session, ctx) {
     if (t === 'pace') return `<input type="text" data-k="int.min" value="${esc(b.int.min ?? '')}" placeholder="4:30"> – <input type="text" data-k="int.max" value="${esc(b.int.max ?? '')}" placeholder="4:10">`;
     return `<input type="text" inputmode="decimal" data-k="int.min" value="${esc(b.int.min ?? '')}" placeholder="${L('von', 'from')}"> – <input type="text" inputmode="decimal" data-k="int.max" value="${esc(b.int.max ?? '')}" placeholder="${L('bis', 'to')}">`;
   };
-  const unitSel = (k, v, opts) => `<select data-k="${k}">${opts.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  const unitSel = (k, v, opts) => `<select data-k="${k}">${opts.map(o => `<option value="${o}" ${o === v ? 'selected' : ''}>${cdUnitName(o)}</option>`).join('')}</select>`;
   const bsum = (b) => { const sec = cdBlockSec(b); return `${esc(cdStructText(b))}${cdIntText(b) ? ' &middot; ' + esc(cdIntText(b)) : ''} &middot; ${sec != null ? '&asymp; ' + cdFmtDur(sec) : L('Dauer je nach Tempo', 'duration depends on speed')}`; };
   const totHtml = () => { const tot = cdSessionSec(S.content); return `${L('Gesamt', 'Total')} &asymp; <b>${tot.sec ? Math.round(tot.sec / 60) + ' min' : '–'}</b>${tot.unknown ? L(' (+ Bl&ouml;cke nach Strecke)', ' (+ distance-based blocks)') : ''} &middot; ${S.content.blocks.length} ${L('Bl&ouml;cke', 'blocks')}`; };
   // Vorlagen-Auswahl: Standard + eigene (optgroups); gelöschte Vorlage des Blocks bleibt als Eintrag sichtbar
@@ -1377,7 +1379,7 @@ async function cdMethodsDialog() {
   let items = JSON.parse(JSON.stringify(CD_METHOD_LIST));
   items.forEach(m => { m.d = Object.assign({ sets: 1, reps: 1, work: ['', 'min'], rest: [0, 's'], setRest: [0, 's'], int: ['rpe', '', ''], hr: ['', ''], content: '', note: '' }, m.d || {}); });
   const host = document.createElement('div');
-  const uSel = (i, f, v, opts) => `<select data-i="${i}" data-f="${f}">${opts.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  const uSel = (i, f, v, opts) => `<select data-i="${i}" data-f="${f}">${opts.map(o => `<option value="${o}" ${o === v ? 'selected' : ''}>${cdUnitName(o)}</option>`).join('')}</select>`;
   const render = () => {
     host.innerHTML = `<div class="modal-scrim"><div class="modal cd-tplmodal">
       <h2>&#128218; ${L('Szenarien / Vorlagen', 'Scenarios / templates')}</h2>

@@ -79,7 +79,7 @@ const isAthlete = (profile) => profile.role === 'athlete';
 
 // ---------------- App-Shell (Sidebar + Kopfzeile) ----------------
 // Tool-Rechte je Athlet:in (profiles.permissions); Admin + Trainer:innen haben immer vollen Zugriff
-const PERM_DEFAULT = { srpe: 'edit', wellness: 'none', trainingsplan: 'none', warmup: 'none', meinplan: 'edit', condition: 'none' };
+const PERM_DEFAULT = { srpe: 'edit', wellness: 'none', trainingsplan: 'none', warmup: 'none', meinplan: 'edit', condition: 'edit' };
 const perm = (profile, tool) => isStaff(profile) ? 'edit' : ((profile.permissions || PERM_DEFAULT)[tool] || 'none');
 const can = (profile, tool) => perm(profile, tool) !== 'none';
 
