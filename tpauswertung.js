@@ -205,7 +205,7 @@ function tpWeekView(plan, logs, week) {
       if (ex.status === 'skipped') sets = '<span class="muted">weggelassen</span>';
       else if (cat.type === 'check') sets = ex.status === 'done' ? '&#10003; erledigt' : '<span class="muted">nicht abgehakt</span>';
       else sets = (ex.sets || []).map((st, j) => {
-        const parts = [st.reps !== '' && st.reps != null ? st.reps + ' Wdh' : '', parseFloat(st.kg) > 0 ? tpKgText(st.kg) + ' kg' : '', parseFloat(st.sec) > 0 ? st.sec + ' s' : ''].filter(Boolean);
+        const parts = [st.reps !== '' && st.reps != null ? esc(st.reps) + ' Wdh' : '', parseFloat(st.kg) > 0 ? tpKgText(st.kg) + ' kg' : '', parseFloat(st.sec) > 0 ? esc(st.sec) + ' s' : ''].filter(Boolean);
         const txt = `S${j + 1}: ${parts.length ? parts.join(' &times; ') : '–'}`;
         return st.done ? txt : `<span class="nd">${txt}</span>`;
       }).join('<br>');
@@ -311,7 +311,7 @@ function tpSetsShort(ex) {
   const s = (ex.sets || []).filter(x => x.done && (parseFloat(x.reps) > 0 || parseFloat(x.sec) > 0));
   if (!s.length) return '';
   const same = a => a.every(v => v === a[0]);
-  const reps = s.map(x => parseFloat(x.reps) > 0 ? String(x.reps) : ''), secs = s.map(x => parseFloat(x.sec) > 0 ? String(x.sec) : '');
+  const reps = s.map(x => parseFloat(x.reps) > 0 ? esc(x.reps) : ''), secs = s.map(x => parseFloat(x.sec) > 0 ? esc(x.sec) : '');
   const kgs = s.map(x => parseFloat(x.kg) > 0 ? tpKgText(x.kg) : '');
   let vol;
   if (reps.some(Boolean)) vol = same(reps) ? `${s.length}&times;${reps[0]}` : reps.map(r => r || '–').join('/');

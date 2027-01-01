@@ -34,10 +34,9 @@ setTimeout(() => {
 const appEl = document.getElementById('app');
 const LOGO_SRC = 'logo-balance-movement.png';
 
+// Entschärft Text für HTML – auch in Attributen (title="…", value="…"), deshalb inkl. Anführungszeichen.
 function esc(s) {
-  const d = document.createElement('div');
-  d.textContent = s ?? '';
-  return d.innerHTML;
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 function toast(msg) {
