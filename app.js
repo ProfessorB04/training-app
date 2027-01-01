@@ -491,11 +491,6 @@ function renderTestingPage(profile) {
         <span class="mc-title">30-15 IFT</span>
         <span class="mc-sub">Test mit Signalt&ouml;nen, VIFT/VO&#8322;max, Trainingszonen</span>
       </a>
-      <a class="menu-card tint-plan" href="test-sprint.html" style="text-decoration:none;">
-        <span class="mc-icon">&#9201;</span>
-        <span class="mc-title">10m Sprint</span>
-        <span class="mc-sub">Zeiten erfassen, Entwicklungskurven, Bestzeiten</span>
-      </a>
     </div>
     <p class="hint">Die Testdaten werden im jeweiligen Browser gespeichert. Zum &Uuml;bertragen von einem anderen Ger&auml;t im Tool &bdquo;Sicherung speichern&ldquo; &rarr; &bdquo;Sicherung laden&ldquo; nutzen. Beim Performance-Test kommen die Athlet:innen beim Anlegen eines Tests aus der Athletenverwaltung.</p>
   `;
@@ -511,7 +506,7 @@ const MENU_TILES = [
   { key: 'loadmanagement', tint: 'tint-load', icon: '&#128200;', title: 'Load Management', sub: 'Rohdaten-Import, Ampel, Wochensteuerung, sRPE &amp; Wellness aus der App' },
   { key: 'srpe', tint: 'tint-load', icon: '&#128200;', title: 'Session-RPE', sub: 'Einheit eintragen: Anstrengung (1&ndash;10) und Dauer' },
   { key: 'wellness', tint: 'tint-ath', icon: '&#128154;', title: 'Wellness-Check', sub: 'Morgens vor dem Training &ndash; 4 kurze Fragen' },
-  { key: 'testungen', tint: 'tint-test', icon: '&#129514;', title: 'Testungen &amp; Assessments', sub: 'Performance-Test, 30-15 IFT, 10m Sprint' },
+  { key: 'testungen', tint: 'tint-test', icon: '&#129514;', title: 'Testungen &amp; Assessments', sub: 'Performance-Test, 30-15 IFT' },
   { key: 'scouting', tint: 'tint-test', icon: '&#127936;', title: 'Scouting', sub: 'Gegner-Scouting Basketball: Kader, Scouting-Reports, Video-Clips' },
   { key: 'warmup', tint: 'tint-warm', icon: '&#128293;', title: 'Warm-Up', sub: 'Mobility-, Dynamic-, Runner&rsquo;s-ABC-Bibliothek, Warm-Up-Sessions' },
   { key: 'uebungen', tint: 'tint-lib', icon: '&#128218;', title: '&Uuml;bungsbibliothek', sub: '&Uuml;bungen &amp; Optionen (Ger&auml;t, Position, Ausf&uuml;hrung) zentral verwalten &ndash; Grundlage der Trainingsplanung' },
