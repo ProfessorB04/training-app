@@ -161,6 +161,7 @@ async function renderAccountPage(profile) {
         <p class="error" id="accPwErr"></p>
       </form>
     </div>
+    ${window.bmPwaCardHtml ? window.bmPwaCardHtml() : ''}
     ${window.bmConsentCardHtml ? window.bmConsentCardHtml(profile) : ''}
     ${window.bmMfaCardHtml || ''}`;
   renderShell(profile, 'konto', 'Mein Konto', content);
@@ -295,6 +296,7 @@ function renderAuth() {
         <p class="hint" style="margin-top:16px;text-align:center;">
           <a href="#" id="forgotToggle">Passwort vergessen?</a>
         </p>
+        ${window.bmPwaLoginHtml ? window.bmPwaLoginHtml() : ''}
         <p class="hint" style="text-align:center;">Kein Zugang? Wende dich an deinen Trainer — Konten werden ausschließlich persönlich vergeben, es gibt keine Selbstregistrierung.</p>
         <p class="hint" style="text-align:center;margin-bottom:0;"><a href="datenschutz.html">Datenschutz</a> &middot; <a href="datenschutz.html#impressum">Impressum</a></p>
       </div>
@@ -526,7 +528,7 @@ function renderMenu(profile) {
       </button>`).join('')}
     </div>` : `<div class="card"><p class="muted">F&uuml;r deinen Zugang sind noch keine Bereiche freigeschaltet. Bitte wende dich an deinen Trainer.</p></div>`;
 
-  renderShell(profile, 'menu', 'Dashboard', content);
+  renderShell(profile, 'menu', 'Dashboard', (window.bmPwaBannerHtml ? window.bmPwaBannerHtml() : '') + content);
   appEl.querySelectorAll('.menu-card[data-cat]').forEach(btn => {
     btn.onclick = () => navigate(profile, btn.dataset.cat);
   });

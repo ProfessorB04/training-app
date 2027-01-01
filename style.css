@@ -903,3 +903,16 @@ td.lm-man sup{ font-size:.65em; margin-left:2px; }
 .xl-gh{ font-size:.95rem; margin:18px 0 6px; color:var(--brand-dark); }
 .xl-otable input, .xl-otable select{ padding:6px 8px; border:1px solid var(--line); border-radius:7px; font-size:.88rem; width:100%; }
 .xl-otable td:first-child{ width:24%; } .xl-otable td:nth-child(2){ width:20%; }
+
+/* App aufs Handy (pwa.js) */
+.pwa-banner{ display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:16px; }
+.pwa-banner img{ width:44px; height:44px; border-radius:10px; border:1px solid var(--line); flex-shrink:0; }
+.pwa-banner div{ flex:1; min-width:0; }
+.pwa-banner b{ display:block; font-size:.92rem; }
+.pwa-banner span{ font-size:.8rem; color:var(--ink-soft); }
+.pwa-banner button{ flex-shrink:0; width:auto; padding:9px 12px; font-size:.85rem; }
+.pwa-banner .pwa-x{ background:none; color:var(--ink-soft); font-size:1.3rem; line-height:1; padding:8px; }
+.pwa-modal{ max-width:460px; }
+.pwa-modal h3{ margin:14px 0 6px; font-size:.95rem; }
+.pwa-modal ol{ margin:0; padding-left:22px; line-height:1.5; }
+.pwa-modal li{ margin-bottom:8px; }
